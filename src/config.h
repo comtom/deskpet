@@ -20,8 +20,9 @@
 
 // Hall effect sensor (built into ESP32, no wiring) — magnet proximity
 #define HALL_SAMPLES    25      // boot calibration readings (~1 s at 25 Hz)
-#define HALL_TRIG       20      // |delta from baseline| that triggers; tune to your magnet
-#define HALL_RELEASE    12      // hysteresis: release below this delta
+#define HALL_TRIG       45      // |delta from baseline| to trigger; only very close magnets
+#define HALL_RELEASE    25      // hysteresis: release below this delta
+#define HALL_CONFIRM    3       // consecutive samples above TRIG before triggering (~120 ms)
 
 // Rotary encoder + push buttons (encoder SW and devkit BOOT on GPIO0)
 #define ENC_CLK       13

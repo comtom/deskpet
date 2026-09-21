@@ -92,7 +92,7 @@ void loop() {
     if (prevMagnet) {
       pet.poke(now);                     // happy face for POKE_HAPPY_MS
       ledUntil = now + USER_LED_FLASH_MS; // blue LED pulse
-      Serial.println("[DeskPet] magnet!");
+      Serial.printf("[DeskPet] magnet! (delta %d)\n", sensors.hallDelta());
     }
   }
 

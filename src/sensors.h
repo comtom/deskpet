@@ -28,6 +28,7 @@ class Sensors {
   const EnvReading& env() const { return env_; }
   const GasReading& gas() const { return gas_; }
   bool magnet() const { return hallOn_; }
+  int32_t hallDelta() const { return hallDelta_; }
   uint8_t dhtFailStreak() const { return dhtFails_; }
   void forceEnvRead();    // ENV screen button
   void setGasBaseline();  // GAS screen button (also clears the alarm)
@@ -56,4 +57,6 @@ class Sensors {
   int32_t hallBase_ = 0;
   bool hallCal_ = false;
   bool hallOn_ = false;
+  uint8_t hallRun_ = 0;   // consecutive samples above TRIG (debounce)
+  int32_t hallDelta_ = 0; // last |delta|, for logging
 };

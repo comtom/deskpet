@@ -102,7 +102,12 @@ void Sensors::update(uint32_t now) {
   } else {
     int32_t delta = hallRead() - hallBase_;
     if (delta < 0) delta = -delta;
-    if (!hallOn_ && delta >= HALL_TRIG) hallOn_ = true;
-    else if (hallOn_ && delta < HALL_RELEASE) hallOn_ = false;
+    hallDelta_ = delta;
+    if (!hallOn_) {
+      hallRun_ = (delta >= HALL_TRIG) ? (hallRun_ < 255 ? hallRun_ + 1 : 255) : 0;
+      if (hallRun_ >= HALL_CONFIRM) hallOn_ = true;
+    } else if (delta < HALL_RELEASE) {
+      hallOn_ = false;
+    }
   }
 }
