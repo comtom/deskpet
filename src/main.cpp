@@ -50,8 +50,7 @@ void loop() {
     if (ev == InputEvent::NONE) break;
     pet.wake(now);
     ledUntil = now + USER_LED_FLASH_MS;
-    if (ev == InputEvent::BTN_SHORT) Serial.println("[DeskPet] btn short");
-    else if (ev == InputEvent::BTN_LONG) Serial.println("[DeskPet] btn long");
+    if (ev == InputEvent::BTN_LONG) Serial.println("[DeskPet] btn long");
     switch (ev) {
       case InputEvent::ROT_CW:
         screen = (Screen)(((int)screen + 1) % SCREEN_COUNT);
