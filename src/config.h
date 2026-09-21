@@ -23,6 +23,9 @@
 #define ENC_DT        14
 #define ENC_SW        15
 #define BOOT_BTN_PIN  0       // devkit BOOT button; EN is a reset pin, not a GPIO
+#define USER_LED_PIN      2       // blue LED on most devkits; pulses per input event
+#define USER_LED_ACTIVE_LOW true  // set false if your board's LED is active-high
+#define USER_LED_FLASH_MS 300u
 #define ENC_INVERT    false   // true if rotation feels reversed
 #define BTN_LONG_MS   800u
 

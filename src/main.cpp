@@ -27,6 +27,8 @@ void setup() {
   inputs.begin();
   sensors.begin();
   pet.begin();
+  pinMode(USER_LED_PIN, OUTPUT);
+  digitalWrite(USER_LED_PIN, USER_LED_ACTIVE_LOW ? HIGH : LOW);  // LED off
 
   displayOk = display.begin();
   if (!displayOk) {
@@ -39,12 +41,15 @@ void setup() {
 
 void loop() {
   uint32_t now = millis();
+  static uint32_t ledUntil = 0;
+  static bool ledOn = false;
 
   // --- Input --------------------------------------------------------------
   for (;;) {
     InputEvent ev = inputs.poll(now);
     if (ev == InputEvent::NONE) break;
     pet.wake(now);
+    ledUntil = now + USER_LED_FLASH_MS;
     if (ev == InputEvent::BTN_SHORT) Serial.println("[DeskPet] btn short");
     else if (ev == InputEvent::BTN_LONG) Serial.println("[DeskPet] btn long");
     switch (ev) {
@@ -112,6 +117,11 @@ void loop() {
     Serial.printf("[DeskPet] t=%lus heap=%luKB screen=%d mood=%d\n",
                   (unsigned long)(now / 1000), (unsigned long)(ESP.getFreeHeap() / 1024),
                   (int)screen, (int)pet.mood());
+  }
+  bool wantLed = now < ledUntil;
+  if (wantLed != ledOn) {
+    ledOn = wantLed;
+    digitalWrite(USER_LED_PIN, USER_LED_ACTIVE_LOW ? !ledOn : ledOn);
   }
   delay(FPS_DELAY_MS);
 }
