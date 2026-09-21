@@ -18,6 +18,11 @@
 #define MQ_WARMUP_MS  60000u  // heater stabilization before baseline is valid
 #define MQ_LABEL      "GAS"   // UI label; set to "SMOKE"/"CO2"/... for your sensor
 
+// Hall effect sensor (built into ESP32, no wiring) — magnet proximity
+#define HALL_SAMPLES    25      // boot calibration readings (~1 s at 25 Hz)
+#define HALL_TRIG       20      // |delta from baseline| that triggers; tune to your magnet
+#define HALL_RELEASE    12      // hysteresis: release below this delta
+
 // Rotary encoder + push buttons (encoder SW and devkit BOOT on GPIO0)
 #define ENC_CLK       13
 #define ENC_DT        14

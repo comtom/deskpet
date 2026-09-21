@@ -90,4 +90,19 @@ void Sensors::update(uint32_t now) {
       }
     }
   }
+
+  // --- Hall effect (magnet) -------------------------------------------------
+  if (!hallCal_) {
+    hallSum_ += hallRead();
+    if (++hallN_ >= HALL_SAMPLES) {
+      hallBase_ = hallSum_ / hallN_;
+      hallCal_ = true;
+      Serial.printf("[DeskPet] hall baseline %d\n", (int)hallBase_);
+    }
+  } else {
+    int32_t delta = hallRead() - hallBase_;
+    if (delta < 0) delta = -delta;
+    if (!hallOn_ && delta >= HALL_TRIG) hallOn_ = true;
+    else if (hallOn_ && delta < HALL_RELEASE) hallOn_ = false;
+  }
 }

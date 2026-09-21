@@ -27,6 +27,7 @@ class Sensors {
   void update(uint32_t now);  // call every loop
   const EnvReading& env() const { return env_; }
   const GasReading& gas() const { return gas_; }
+  bool magnet() const { return hallOn_; }
   uint8_t dhtFailStreak() const { return dhtFails_; }
   void forceEnvRead();    // ENV screen button
   void setGasBaseline();  // GAS screen button (also clears the alarm)
@@ -49,4 +50,10 @@ class Sensors {
   uint32_t nextMqSample_ = 0;
   uint32_t warmupEnd_ = 0;
   uint8_t digRun_ = 0;  // consecutive matching D0 samples (debounce)
+  // Hall effect (built-in ESP32 sensor): boot-calibrated baseline + hysteresis.
+  int32_t hallSum_ = 0;
+  uint8_t hallN_ = 0;
+  int32_t hallBase_ = 0;
+  bool hallCal_ = false;
+  bool hallOn_ = false;
 };

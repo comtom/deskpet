@@ -86,6 +86,15 @@ void loop() {
 
   // --- Sensors + transition notifications ---------------------------------
   sensors.update(now);
+  static bool prevMagnet = false;
+  if (sensors.magnet() != prevMagnet) {
+    prevMagnet = sensors.magnet();
+    if (prevMagnet) {
+      pet.poke(now);                     // happy face for POKE_HAPPY_MS
+      ledUntil = now + USER_LED_FLASH_MS; // blue LED pulse
+      Serial.println("[DeskPet] magnet!");
+    }
+  }
 
   if (sensors.gas().warming != prevWarming) {
     prevWarming = sensors.gas().warming;
