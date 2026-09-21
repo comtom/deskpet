@@ -42,3 +42,4 @@
 
 // UI
 #define FPS_DELAY_MS 40u  // ~25 fps full-screen redraws over I2C
+#define HEARTBEAT_MS 10000u  // serial status line every 10 s (bring-up aid)

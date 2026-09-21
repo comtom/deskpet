@@ -104,5 +104,12 @@ void loop() {
   if (displayOk) {
     display.render(screen, pet, sensors, notify, now);
   }
+  static uint32_t lastBeat = 0;
+  if (now - lastBeat >= HEARTBEAT_MS) {
+    lastBeat = now;
+    Serial.printf("[DeskPet] t=%lus heap=%luKB screen=%d mood=%d\n",
+                  (unsigned long)(now / 1000), (unsigned long)(ESP.getFreeHeap() / 1024),
+                  (int)screen, (int)pet.mood());
+  }
   delay(FPS_DELAY_MS);
 }
