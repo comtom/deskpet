@@ -1,5 +1,6 @@
 #pragma once
 #include <Arduino.h>
+#include "config.h"
 #include <U8g2lib.h>
 #include "pet.h"
 #include "sensors.h"
@@ -18,7 +19,7 @@ class Display {
   void render(Screen s, const Pet& pet, const Sensors& sensors, const Notify& notify, uint32_t now);
 
  private:
-  U8G2_SSD1306_128X64_NONAME_F_HW_I2C u8g2_{U8G2_R0, OLED_SCL, OLED_SDA};
+  U8G2_SSD1306_128X64_NONAME_F_HW_I2C u8g2_{U8G2_R0, U8X8_PIN_NONE, OLED_SCL, OLED_SDA};
 
   void drawHome(const Pet& pet, const Sensors& sensors, uint32_t now);
   void drawEnv(const Sensors& sensors);

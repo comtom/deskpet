@@ -1,16 +1,20 @@
 #include "display.h"
 #include "config.h"
+#include <Wire.h>
 
 bool Display::begin() {
   Wire.begin(OLED_SDA, OLED_SCL);
-  u8g2_.setI2CAddress(OLED_I2C_ADDR << 1);
-  if (!u8g2_.init()) {
-    u8g2_.setI2CAddress(0x3D << 1);  // common alternate address
-    if (!u8g2_.init()) return false;
+  static const uint8_t addrs[2] = {OLED_I2C_ADDR, 0x3D};
+  for (uint8_t i = 0; i < 2; i++) {
+    if (Wire.requestFrom(addrs[i], (uint8_t)1) > 0) {  // device ACKed
+      u8g2_.setI2CAddress(addrs[i] << 1);
+      u8g2_.begin();
+      u8g2_.setContrast(255);
+      u8g2_.setFont(u8g2_font_6x10_tr);
+      return true;
+    }
   }
-  u8g2_.setContrast(255);
-  u8g2_.setFont(u8g2_font_6x10_tr);
-  return true;
+  return false;
 }
 
 void Display::render(Screen s, const Pet& pet, const Sensors& sensors, const Notify& notify, uint32_t now) {
@@ -94,6 +98,20 @@ void Display::drawGas(const Sensors& sensors, uint32_t now) {
   U8G2& g = u8g2_;
   const GasReading& gs = sensors.gas();
 
+  // Alarm state chip in the top bar (blinking inverted box).
+  bool blinkOn = (now % 600) < 400;
+  if (gs.alarm && blinkOn) {
+    g.setDrawColor(1);
+    g.drawBox(78, 1, 49, 11);
+    g.setDrawColor(0);
+    g.setFont(u8g2_font_5x8_tr);
+    g.drawStr((127 - g.getStrWidth("ALARM!")) / 2 + 1, 9, "ALARM!");
+  } else {
+    g.setDrawColor(1);
+    g.setFont(u8g2_font_5x8_tr);
+    g.drawStr(127 - g.getStrWidth("OK"), 9, "OK");
+  }
+
   if (gs.warming) {
     g.setFont(u8g2_font_6x10_tr);
     g.drawStr((128 - g.getStrWidth("WARMING UP...")) / 2, 30, "WARMING UP...");
@@ -121,19 +139,11 @@ void Display::drawGas(const Sensors& sensors, uint32_t now) {
   g.drawStr(70, 44, buf);
 
   if (gs.alarm) {
-    g.setFont(u8g2_font_7x13B_tr);
-    const char* s = "ALARM!";
-    if ((now % 600) < 400) {
-      g.drawStr((128 - g.getStrWidth(s)) / 2, 58, s);
-    }
-  } else {
-    g.setFont(u8g2_font_7x13B_tr);
-    const char* s = "AIR OK";
-    g.drawStr((128 - g.getStrWidth(s)) / 2, 58, s);
+    // Flashing full-screen border while the alarm is active.
+    if (blinkOn) g.drawFrame(1, 1, 126, 62);
   }
   drawHint("btn:set baseline");
 }
-
 void Display::drawInfo(uint32_t now) {
   drawBar("INFO");
   U8G2& g = u8g2_;
@@ -151,8 +161,8 @@ void Display::drawInfo(uint32_t now) {
 
 // --- Pet face -------------------------------------------------------------
 // Head: ellipse centered (64,34) r 21x13 with two filled triangle ears.
-// Eyes at y=32, centers x=56/72 (shifted by gaze). u8g2 arc angles use the
-// math convention (0=east, CCW): 180-360 = lower half, 0-180 = upper half.
+// Eyes at y=32, centers x=56/72 (shifted by gaze). u8g2 arc angles are
+// 1/256-circle units: 0=east, 64=north, 128=west, 192=south (CCW).
 
 void Display::drawFace(const Pet& pet, uint32_t now) {
   U8G2& g = u8g2_;
@@ -174,8 +184,8 @@ void Display::drawFace(const Pet& pet, uint32_t now) {
   } else {
     switch (m) {
       case Mood::HAPPY:
-        g.drawArc(lx, ey + 2, 5, 20, 160);   // "^" happy eyes
-        g.drawArc(rx, ey + 2, 5, 20, 160);
+        g.drawArc(lx, ey + 2, 5, 14, 114);   // "^" happy eyes
+        g.drawArc(rx, ey + 2, 5, 14, 114);
         break;
       case Mood::SLEEPY:
         g.drawDisc(lx, ey, 4);
@@ -204,11 +214,11 @@ void Display::drawFace(const Pet& pet, uint32_t now) {
 
   // Mouth.
   switch (m) {
-    case Mood::HAPPY:  g.drawArc(64, 39, 6, 200, 340); break;  // big smile
-    case Mood::IDLE:   g.drawArc(64, 39, 5, 200, 340); break;  // small smile
+    case Mood::HAPPY:  g.drawArc(64, 39, 6, 142, 242); break;  // big smile
+    case Mood::IDLE:   g.drawArc(64, 39, 5, 142, 242); break;  // small smile
     case Mood::ALERT:  g.drawCircle(64, 41, 3); break;         // open "o"
     case Mood::SLEEPY: g.drawLine(61, 41, 67, 41); break;
-    case Mood::COLD:   g.drawArc(64, 43, 5, 20, 160); break;   // frown
+    case Mood::COLD:   g.drawArc(64, 43, 5, 14, 114); break;   // frown
     case Mood::HOT:    g.drawCircle(64, 41, 3); break;         // panting
   }
 

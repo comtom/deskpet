@@ -47,11 +47,11 @@ void loop() {
     pet.wake(now);
     switch (ev) {
       case InputEvent::ROT_CW:
-        screen = (Screen)((screen + 1) % SCREEN_COUNT);
+        screen = (Screen)(((int)screen + 1) % SCREEN_COUNT);
         Serial.printf("[DeskPet] screen -> %d\n", (int)screen);
         break;
       case InputEvent::ROT_CCW:
-        screen = (Screen)((screen + SCREEN_COUNT - 1) % SCREEN_COUNT);
+        screen = (Screen)(((int)screen + SCREEN_COUNT - 1) % SCREEN_COUNT);
         break;
       case InputEvent::BTN_SHORT:
         switch (screen) {
