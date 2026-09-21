@@ -45,6 +45,8 @@ void loop() {
     InputEvent ev = inputs.poll(now);
     if (ev == InputEvent::NONE) break;
     pet.wake(now);
+    if (ev == InputEvent::BTN_SHORT) Serial.println("[DeskPet] btn short");
+    else if (ev == InputEvent::BTN_LONG) Serial.println("[DeskPet] btn long");
     switch (ev) {
       case InputEvent::ROT_CW:
         screen = (Screen)(((int)screen + 1) % SCREEN_COUNT);

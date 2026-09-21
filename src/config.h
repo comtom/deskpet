@@ -18,10 +18,11 @@
 #define MQ_WARMUP_MS  60000u  // heater stabilization before baseline is valid
 #define MQ_LABEL      "GAS"   // UI label; set to "SMOKE"/"CO2"/... for your sensor
 
-// Rotary encoder + push button
+// Rotary encoder + push buttons (encoder SW and devkit BOOT on GPIO0)
 #define ENC_CLK       13
 #define ENC_DT        14
 #define ENC_SW        15
+#define BOOT_BTN_PIN  0       // devkit BOOT button; EN is a reset pin, not a GPIO
 #define ENC_INVERT    false   // true if rotation feels reversed
 #define BTN_LONG_MS   800u
 
