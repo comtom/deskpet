@@ -1,0 +1,82 @@
+# DeskPet
+
+A VoCat-style desktop pet for the parts you already have: an ESP32 (ESP-WROOM-32 /
+ESP-12F devkit) drives a 128x64 I2C OLED that shows a little cat face. It reacts to
+a rotary encoder + button, reads a DHT11 and a Flying Fish MQ gas module, and pops
+on-screen notifications the way the ESP-VoCat demos do (emote + message panel).
+
+No Wi-Fi, no cloud: everything runs on-device so you can validate the hardware
+loop before adding connectivity.
+
+## Features
+
+- **Pet face** — cat head with eyes that blink, drift their gaze, and change mood:
+  idle / happy (poked) / sleepy (5 min idle) / hot (>30 C) / cold (<16 C) / alert (gas alarm).
+- **4 screens** on the OLED, cycled with the encoder:
+  | Screen | Content | Button action |
+  |---|---|---|
+  | HOME | pet face + temp/humidity readout | poke the pet (happy face + hearts) |
+  | WEATHER | big temp / humidity values | force an immediate DHT11 read |
+  | GAS | live bar vs baseline, raw/base values, OK/ALARM | re-baseline to current air |
+  | INFO | uptime, free heap, flash size | — |
+- **Notifications** — queued title+body panels (VoCat-style): boot banner, MQ
+  warmup done, gas alarm start/clear, DHT error/recovery, poke/baseline actions.
+- **MQ handling** — 60 s heater warmup with progress bar, automatic baseline
+  capture, median-of-8 filtering, debounced digital trigger, alarm with hysteresis.
+
+## Wiring
+
+| Peripheral | Pin | ESP32 GPIO | Notes |
+|---|---|---|---|
+| OLED | SDA | 21 | |
+| OLED | SCL | 22 | I2C address 0x3C (auto-retries 0x3D) |
+| DHT11 | DATA | 4 | add ~5 k pullup between DATA and 3V3 |
+| MQ module | A0 | 34 | **ADC1 pins only** (GPIO32-39); divider if >3.3 V |
+| MQ module | D0 | 5 | **add 1k/2k divider if the module runs at 5 V** |
+| Encoder | CLK | 13 | |
+| Encoder | DT | 14 | set `ENC_INVERT` in config.h if rotation feels reversed |
+| Encoder | SW | 15 | to GND; internal pullup enabled |
+
+Power: OLED / DHT11 / encoder VCC → **3V3**, common GND. MQ module VCC → **5V**
+(the heater draws ~150-200 mA). All GNDs tied together.
+
+> 5 V warning: ESP32 GPIOs are 3.3 V only. If your Flying Fish module is powered
+> from 5 V, its D0 comparator output can swing to 5 V — put a 1 kΩ/2 kΩ voltage
+> divider between D0 and GPIO5 (and check A0 stays under 3.3 V).
+
+## Build & flash
+
+```sh
+brew install platformio          # or: pipx install platformio
+pio run                          # compile
+pio run -t upload                # flash (board plugged in)
+pio device monitor               # serial log @115200
+```
+
+Both the WROOM-32 and ESP-12F devkits work — they're the same chip family;
+`board = esp32dev` covers both. If your 12F board's USB-UART chip isn't detected,
+hold BOOT while plugging in to enter download mode.
+
+## Tuning
+
+Everything lives in `src/config.h`: pins, blink/gaze timing, sleep timeout,
+hot/cold thresholds, MQ alarm ratios (`MQ_ALARM_HI`/`LO`), warmup time, and the
+UI label for your specific sensor (`MQ_LABEL`, e.g. `"SMOKE"` for an MQ-2).
+
+## How it works
+
+```
+loop() @ ~25 fps
+ ├─ Inputs.poll()      encoder ISR (quadrature on CLK) + debounced SW button
+ ├─ Sensors.update()   DHT11 every 3 s; MQ median filter @10 Hz, warmup, baseline, alarm FSM
+ ├─ transition checks  push Notify items on alarm/DHT state changes
+ ├─ Pet.update()       ambient mood (alarm > hot/cold > sleepy > idle) + blink/gaze timers
+ └─ Display.render()   u8g2 full-page redraw; notification panel overlays the face
+```
+
+## Next steps (once the loop is validated)
+
+- Persist the MQ baseline in NVS so it survives power cycles.
+- Wi-Fi notifications: push messages from your machine over MQTT/HTTP and render
+  them through the same `Notify` queue (the VoCat OpenCode-companion pattern).
+- Add a second OLED or an RGB LED strip for ambient mood lighting.

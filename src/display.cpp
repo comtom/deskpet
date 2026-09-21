@@ -1,0 +1,264 @@
+#include "display.h"
+#include "config.h"
+
+bool Display::begin() {
+  Wire.begin(OLED_SDA, OLED_SCL);
+  u8g2_.setI2CAddress(OLED_I2C_ADDR << 1);
+  if (!u8g2_.init()) {
+    u8g2_.setI2CAddress(0x3D << 1);  // common alternate address
+    if (!u8g2_.init()) return false;
+  }
+  u8g2_.setContrast(255);
+  u8g2_.setFont(u8g2_font_6x10_tr);
+  return true;
+}
+
+void Display::render(Screen s, const Pet& pet, const Sensors& sensors, const Notify& notify, uint32_t now) {
+  u8g2_.firstPage();
+  do {
+    switch (s) {
+      case Screen::HOME: drawHome(pet, sensors, now); break;
+      case Screen::ENV:  drawEnv(sensors); break;
+      case Screen::GAS:  drawGas(sensors, now); break;
+      case Screen::INFO: drawInfo(now); break;
+    }
+    char title[20] = {0};
+    char body[48] = {0};
+    if (notify.current(title, sizeof(title), body, sizeof(body))) {
+      drawNotifyPanel(title, body);
+    }
+  } while (u8g2_.nextPage());
+}
+
+void Display::drawBar(const char* title) {
+  u8g2_.setDrawColor(1);
+  u8g2_.setFont(u8g2_font_6x10_tr);
+  u8g2_.drawStr(0, 9, title);
+  u8g2_.drawLine(0, 12, 127, 12);
+}
+
+void Display::drawHint(const char* text) {
+  u8g2_.setDrawColor(1);
+  u8g2_.setFont(u8g2_font_5x8_tr);
+  u8g2_.drawStr((128 - u8g2_.getStrWidth(text)) / 2, 61, text);
+}
+
+void Display::drawHome(const Pet& pet, const Sensors& sensors, uint32_t now) {
+  drawBar("DESKPET");
+
+  // Status readout in the top-right corner.
+  char buf[16];
+  if (sensors.env().ok) {
+    snprintf(buf, sizeof(buf), "%.0fC %.0f%%", sensors.env().tempC, sensors.env().hum);
+  } else {
+    snprintf(buf, sizeof(buf), "-- --");
+  }
+  u8g2_.setFont(u8g2_font_5x8_tr);
+  u8g2_.drawStr(127 - u8g2_.getStrWidth(buf), 9, buf);
+
+  drawFace(pet, now);
+
+  if (sensors.gas().alarm && (now % 600) < 400) {
+    drawHint("!! GAS ALARM !!");
+  } else {
+    drawHint("rot:menu  btn:poke");
+  }
+}
+
+void Display::drawEnv(const Sensors& sensors) {
+  drawBar("WEATHER");
+  U8G2& g = u8g2_;
+  const EnvReading& e = sensors.env();
+  if (!e.ok) {
+    g.setFont(u8g2_font_7x13B_tr);
+    g.drawStr((128 - g.getStrWidth("DHT ERROR")) / 2, 34, "DHT ERROR");
+    g.setFont(u8g2_font_5x8_tr);
+    g.drawStr((128 - g.getStrWidth("check wiring")) / 2, 48, "check wiring");
+  } else {
+    char buf[16];
+    snprintf(buf, sizeof(buf), "%.0f", e.tempC);
+    g.setFont(u8g2_font_7x13B_tr);
+    g.drawStr(12, 34, "TEMP");
+    g.drawStr(56, 34, buf);
+    g.drawStr(96, 34, "C");
+    snprintf(buf, sizeof(buf), "%.0f", e.hum);
+    g.drawStr(12, 52, "HUMID");
+    g.drawStr(56, 52, buf);
+    g.drawStr(96, 52, "%");
+  }
+  drawHint("btn:read now");
+}
+
+void Display::drawGas(const Sensors& sensors, uint32_t now) {
+  drawBar(MQ_LABEL " MONITOR");
+  U8G2& g = u8g2_;
+  const GasReading& gs = sensors.gas();
+
+  if (gs.warming) {
+    g.setFont(u8g2_font_6x10_tr);
+    g.drawStr((128 - g.getStrWidth("WARMING UP...")) / 2, 30, "WARMING UP...");
+    g.drawFrame(14, 36, 100, 8);
+    g.drawBox(15, 37, (uint16_t)(98u * gs.warmPct / 100u), 6);
+    drawHint("heater stabilizing");
+    return;
+  }
+
+  // Bar scale: baseline = half bar, 2x baseline = full.
+  uint16_t pct = 0;
+  if (gs.baseline > 0) {
+    uint32_t p = (uint32_t)gs.raw * 100u / gs.baseline / 2u;
+    pct = p > 100 ? 100 : (uint16_t)p;
+  }
+  g.drawFrame(14, 20, 100, 10);
+  g.drawBox(15, 21, (uint16_t)(98u * pct / 100u), 8);
+  g.drawLine(64, 18, 64, 32);  // baseline marker
+
+  char buf[24];
+  g.setFont(u8g2_font_5x8_tr);
+  snprintf(buf, sizeof(buf), "raw %u", gs.raw);
+  g.drawStr(14, 44, buf);
+  snprintf(buf, sizeof(buf), "base %u", gs.baseline);
+  g.drawStr(70, 44, buf);
+
+  if (gs.alarm) {
+    g.setFont(u8g2_font_7x13B_tr);
+    const char* s = "ALARM!";
+    if ((now % 600) < 400) {
+      g.drawStr((128 - g.getStrWidth(s)) / 2, 58, s);
+    }
+  } else {
+    g.setFont(u8g2_font_7x13B_tr);
+    const char* s = "AIR OK";
+    g.drawStr((128 - g.getStrWidth(s)) / 2, 58, s);
+  }
+  drawHint("btn:set baseline");
+}
+
+void Display::drawInfo(uint32_t now) {
+  drawBar("INFO");
+  U8G2& g = u8g2_;
+  char buf[24];
+  uint32_t s = now / 1000;
+  snprintf(buf, sizeof(buf), "up %02u:%02u:%02u", (unsigned)(s / 3600), (unsigned)((s / 60) % 60), (unsigned)(s % 60));
+  g.setFont(u8g2_font_6x10_tr);
+  g.drawStr(12, 24, buf);
+  snprintf(buf, sizeof(buf), "heap %u KB", (unsigned)(ESP.getFreeHeap() / 1024));
+  g.drawStr(12, 36, buf);
+  snprintf(buf, sizeof(buf), "flash %u MB", (unsigned)(ESP.getFlashChipSize() / (1024 * 1024)));
+  g.drawStr(12, 48, buf);
+  drawHint("DeskPet v0.1");
+}
+
+// --- Pet face -------------------------------------------------------------
+// Head: ellipse centered (64,34) r 21x13 with two filled triangle ears.
+// Eyes at y=32, centers x=56/72 (shifted by gaze). u8g2 arc angles use the
+// math convention (0=east, CCW): 180-360 = lower half, 0-180 = upper half.
+
+void Display::drawFace(const Pet& pet, uint32_t now) {
+  U8G2& g = u8g2_;
+  const Mood m = pet.mood();
+  const int gazeOff = (pet.gaze() == Gaze::LEFT ? -2 : pet.gaze() == Gaze::RIGHT ? 2 : 0);
+
+  g.setDrawColor(1);
+  g.drawEllipse(64, 34, 21, 13);
+  g.drawTriangle(48, 25, 42, 11, 58, 20);  // left ear (filled)
+  g.drawTriangle(80, 25, 86, 11, 70, 20);  // right ear
+
+  const int ey = 32;
+  const int lx = 56 + gazeOff;
+  const int rx = 72 + gazeOff;
+
+  if (pet.blinking(now)) {
+    g.drawLine(lx - 4, ey, lx + 4, ey);
+    g.drawLine(rx - 4, ey, rx + 4, ey);
+  } else {
+    switch (m) {
+      case Mood::HAPPY:
+        g.drawArc(lx, ey + 2, 5, 20, 160);   // "^" happy eyes
+        g.drawArc(rx, ey + 2, 5, 20, 160);
+        break;
+      case Mood::SLEEPY:
+        g.drawDisc(lx, ey, 4);
+        g.drawDisc(rx, ey, 4);
+        g.setDrawColor(0);
+        g.drawBox(lx - 5, ey + 1, 10, 4);  // clear lower half -> droopy
+        g.drawBox(rx - 5, ey + 1, 10, 4);
+        g.setDrawColor(1);
+        break;
+      case Mood::ALERT:
+        g.drawCircle(lx, ey, 6);            // wide eyes
+        g.drawCircle(rx, ey, 6);
+        g.drawDisc(lx, ey, 2);              // pupils
+        g.drawDisc(rx, ey, 2);
+        break;
+      default:  // IDLE, HOT, COLD
+        g.drawDisc(lx, ey, 4);
+        g.drawDisc(rx, ey, 4);
+        g.setDrawColor(0);
+        g.drawPixel(lx + 1, ey - 2);        // glint
+        g.drawPixel(rx + 1, ey - 2);
+        g.setDrawColor(1);
+        break;
+    }
+  }
+
+  // Mouth.
+  switch (m) {
+    case Mood::HAPPY:  g.drawArc(64, 39, 6, 200, 340); break;  // big smile
+    case Mood::IDLE:   g.drawArc(64, 39, 5, 200, 340); break;  // small smile
+    case Mood::ALERT:  g.drawCircle(64, 41, 3); break;         // open "o"
+    case Mood::SLEEPY: g.drawLine(61, 41, 67, 41); break;
+    case Mood::COLD:   g.drawArc(64, 43, 5, 20, 160); break;   // frown
+    case Mood::HOT:    g.drawCircle(64, 41, 3); break;         // panting
+  }
+
+  // Mood accessories.
+  if (m == Mood::HAPPY) {
+    drawHeart(44, 15);
+    drawHeart(80, 15);
+  } else if (m == Mood::HOT) {
+    g.drawDisc(92, 22, 2);  // sweat drop
+  } else if (m == Mood::ALERT) {
+    g.drawLine(30, 26, 24, 22);
+    g.drawLine(98, 26, 104, 22);
+    g.drawLine(30, 40, 24, 42);
+    g.drawLine(98, 40, 104, 42);
+  }
+}
+
+void Display::drawHeart(int x, int y) {
+  U8G2& g = u8g2_;
+  g.setDrawColor(1);
+  g.drawPixel(x + 1, y);
+  g.drawPixel(x + 3, y);
+  g.drawBox(x, y + 1, 5, 1);
+  g.drawBox(x + 1, y + 2, 3, 1);
+  g.drawPixel(x + 2, y + 3);
+}
+
+void Display::drawNotifyPanel(const char* title, const char* body) {
+  U8G2& g = u8g2_;
+  // Inverted panel over the content area.
+  g.setDrawColor(1);
+  g.drawBox(6, 14, 116, 38);
+  g.setDrawColor(0);
+  g.setFont(u8g2_font_7x13B_tr);
+  g.drawStr((128 - g.getStrWidth(title)) / 2, 28, title);
+
+  g.setFont(u8g2_font_5x8_tr);
+  size_t len = strlen(body);
+  if (len <= 17) {
+    g.drawStr((128 - g.getStrWidth(body)) / 2, 42, body);
+  } else {
+    // Wrap at a space near the middle.
+    int cut = 0;
+    for (int i = (int)len; i > 8 && i < 26; i--) {
+      if (body[i] == ' ') { cut = i; break; }
+    }
+    char l1[24];
+    snprintf(l1, sizeof(l1), "%.*s", cut ? cut : 17, body);
+    g.drawStr((128 - g.getStrWidth(l1)) / 2, 40, l1);
+    const char* l2 = cut ? body + cut + 1 : body + 17;
+    g.drawStr((128 - g.getStrWidth(l2)) / 2, 50, l2);
+  }
+}

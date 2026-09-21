@@ -1,0 +1,108 @@
+#include <Arduino.h>
+#include "config.h"
+#include "display.h"
+#include "inputs.h"
+#include "notify.h"
+#include "pet.h"
+#include "sensors.h"
+
+static Display display;
+static Pet pet;
+static Inputs inputs;
+static Sensors sensors;
+static Notify notify;
+
+static Screen screen = Screen::HOME;
+static bool displayOk = false;
+static uint8_t prevDhtFails = 0;
+static bool prevGasAlarm = false;
+static bool prevWarming = true;
+
+void setup() {
+  Serial.begin(115200);
+  delay(200);
+  Serial.println("\n[DeskPet] boot");
+
+  notify.begin();
+  inputs.begin();
+  sensors.begin();
+  pet.begin();
+
+  displayOk = display.begin();
+  if (!displayOk) {
+    Serial.println("[DeskPet] WARNING: no OLED on I2C (SDA=21 SCL=22, addr 0x3C/0x3D?)");
+  } else {
+    notify.push("DESKPET", "online - rotate to explore", 5000);
+  }
+  notify.push(MQ_LABEL, "warming up 60s", 4000);
+}
+
+void loop() {
+  uint32_t now = millis();
+
+  // --- Input --------------------------------------------------------------
+  for (;;) {
+    InputEvent ev = inputs.poll(now);
+    if (ev == InputEvent::NONE) break;
+    pet.wake(now);
+    switch (ev) {
+      case InputEvent::ROT_CW:
+        screen = (Screen)((screen + 1) % SCREEN_COUNT);
+        Serial.printf("[DeskPet] screen -> %d\n", (int)screen);
+        break;
+      case InputEvent::ROT_CCW:
+        screen = (Screen)((screen + SCREEN_COUNT - 1) % SCREEN_COUNT);
+        break;
+      case InputEvent::BTN_SHORT:
+        switch (screen) {
+          case Screen::HOME:
+            pet.poke(now);
+            Serial.println("[DeskPet] poked");
+            break;
+          case Screen::ENV:
+            sensors.forceEnvRead();
+            notify.push("WEATHER", "reading DHT11 now", 2500);
+            break;
+          case Screen::GAS:
+            sensors.setGasBaseline();
+            notify.push(MQ_LABEL, "baseline updated", 3000);
+            break;
+          case Screen::INFO:
+            break;
+        }
+        break;
+      case InputEvent::BTN_LONG:
+        screen = Screen::HOME;
+        notify.push("DESKPET", "back home", 2000);
+        break;
+    }
+  }
+
+  // --- Sensors + transition notifications ---------------------------------
+  sensors.update(now);
+
+  if (sensors.gas().warming != prevWarming) {
+    prevWarming = sensors.gas().warming;
+    if (!prevWarming) notify.push(MQ_LABEL, "ready - baseline set", 4000);
+  }
+  if (sensors.gas().alarm != prevGasAlarm) {
+    prevGasAlarm = sensors.gas().alarm;
+    if (prevGasAlarm) notify.push("GAS ALARM", "high level detected", 6000);
+    else notify.push(MQ_LABEL, "air ok - alarm cleared", 4000);
+  }
+  uint8_t fails = sensors.dhtFailStreak();
+  if (fails == 3 && prevDhtFails < 3) {
+    notify.push("DHT ERROR", "no response - check wiring", 6000);
+  } else if (fails == 0 && prevDhtFails >= 3) {
+    notify.push("DHT OK", "sensor recovered", 3000);
+  }
+  prevDhtFails = fails;
+
+  // --- Pet + UI ------------------------------------------------------------
+  pet.update(now, sensors.gas().alarm, sensors.env().tempC, sensors.env().ok);
+  notify.tick();
+  if (displayOk) {
+    display.render(screen, pet, sensors, notify, now);
+  }
+  delay(FPS_DELAY_MS);
+}

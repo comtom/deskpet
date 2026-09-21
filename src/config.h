@@ -1,0 +1,44 @@
+#pragma once
+// DeskPet — pin map & tunables (ESP32 / ESP-WROOM-32 devkit)
+
+// I2C OLED (SSD1306 128x64)
+#define OLED_SDA      21
+#define OLED_SCL      22
+#define OLED_I2C_ADDR 0x3C  // firmware also retries 0x3D
+
+// DHT11 temperature/humidity (single data pin; add ~5k pullup to 3V3)
+#define DHT_PIN           4
+#define DHT_INTERVAL_MS   3000u
+
+// Flying Fish MQ gas module
+// NOTE: analogRead needs ADC1 pins only (GPIO32-39).
+#define MQ_A0         34
+#define MQ_D0         5     // digital trigger; add 1k/2k divider if module runs at 5V
+#define MQ_ACTIVE_LOW true  // most modules: LOW = gas present
+#define MQ_WARMUP_MS  60000u  // heater stabilization before baseline is valid
+#define MQ_LABEL      "GAS"   // UI label; set to "SMOKE"/"CO2"/... for your sensor
+
+// Rotary encoder + push button
+#define ENC_CLK       13
+#define ENC_DT        14
+#define ENC_SW        15
+#define ENC_INVERT    false   // true if rotation feels reversed
+#define BTN_LONG_MS   800u
+
+// Pet behavior
+#define BLINK_MIN_MS    2500u
+#define BLINK_MAX_MS    6000u
+#define BLINK_DUR_MS    150u
+#define GAZE_MIN_MS     4000u
+#define GAZE_MAX_MS     9000u
+#define POKE_HAPPY_MS   2500u
+#define SLEEP_AFTER_MS  300000u  // 5 min without input -> sleepy
+#define HOT_TEMP_C      30.0f
+#define COLD_TEMP_C     16.0f
+
+// MQ alarm thresholds (ratio of filtered reading to baseline)
+#define MQ_ALARM_HI 1.60f
+#define MQ_ALARM_LO 1.30f  // hysteresis so the alarm doesn't flap
+
+// UI
+#define FPS_DELAY_MS 40u  // ~25 fps full-screen redraws over I2C
