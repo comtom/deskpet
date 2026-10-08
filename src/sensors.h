@@ -19,8 +19,8 @@ struct GasReading {
 };
 
 // DHT11 (3 s poll) + MQ gas module (100 ms median filter, warmup, baseline,
-// alarm with hysteresis). Pure state holders: main.cpp raises notifications
-// on state transitions.
+// analog-only alarm with hysteresis and time debounce). Pure state holders:
+// main.cpp raises notifications on state transitions.
 class Sensors {
  public:
   void begin();

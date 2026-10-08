@@ -14,7 +14,7 @@
 // Flying Fish MQ gas module
 // NOTE: analogRead needs ADC1 pins only (GPIO32-39).
 #define MQ_A0         34
-#define MQ_D0         5     // digital trigger; add 1k/2k divider if module runs at 5V
+#define MQ_D0         5     // not used for alarms (analog ratio only); divider if module runs at 5V
 #define MQ_ACTIVE_LOW true  // most modules: LOW = gas present
 #define MQ_WARMUP_MS  60000u  // heater stabilization before baseline is valid
 #define MQ_LABEL      "GAS"   // UI label; set to "SMOKE"/"CO2"/... for your sensor

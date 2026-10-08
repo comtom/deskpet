@@ -15,14 +15,15 @@ loop before adding connectivity.
 - **4 screens** on the OLED, cycled with the encoder:
   | Screen | Content | Button action |
   |---|---|---|
-  | HOME | pet face + temp/humidity readout | poke the pet (happy face + hearts) |
   | WEATHER | big temp / humidity values | force an immediate DHT11 read |
   | GAS | live bar vs baseline, raw/base values, OK/ALARM | re-baseline to current air |
   | INFO | uptime, free heap, flash size | — |
+- **HOME screen** — live clock (HH:MM), pet face, temperature + humidity readout (Celsius only)
 - **Notifications** — queued title+body panels (VoCat-style): boot banner, MQ
   warmup done, gas alarm start/clear, DHT error/recovery, poke/baseline actions.
 - **MQ handling** — 60 s heater warmup with progress bar, automatic baseline
-  capture, median-of-8 filtering, debounced digital trigger, alarm with hysteresis.
+  capture, median-of-8 filtering, analog ratio alarm with hysteresis and
+  configurable time debounce (prevents false triggers).
 
 ## Wiring
 
@@ -32,9 +33,9 @@ loop before adding connectivity.
 | OLED | SCL | 22 | I2C address 0x3C (auto-retries 0x3D) |
 | DHT11 | DATA | 4 | add ~5 k pullup between DATA and 3V3 |
 | MQ module | A0 | 34 | **ADC1 pins only** (GPIO32-39); divider if >3.3 V |
-| MQ module | D0 | 5 | **add 1k/2k divider if the module runs at 5 V** |
-| Encoder | CLK | 13 | |
-| Encoder | DT | 14 | set `ENC_INVERT` in config.h if rotation feels reversed |
+| MQ module | D0 | 5 | not used for alarms (analog ratio only); divider if module runs at 5 V |
+| Encoder | CLK | 18 | |
+| Encoder | DT | 19 | set `ENC_INVERT` in config.h if rotation feels reversed |
 | Encoder | SW | 15 | to GND; internal pullup enabled |
 
 Power: OLED / DHT11 / encoder VCC → **3V3**, common GND. MQ module VCC → **5V**
@@ -60,8 +61,9 @@ hold BOOT while plugging in to enter download mode.
 ## Tuning
 
 Everything lives in `src/config.h`: pins, blink/gaze timing, sleep timeout,
-hot/cold thresholds, MQ alarm ratios (`MQ_ALARM_HI`/`LO`), warmup time, and the
-UI label for your specific sensor (`MQ_LABEL`, e.g. `"SMOKE"` for an MQ-2).
+- hot/cold thresholds, MQ alarm ratios (`MQ_ALARM_HI`/`LO`), alarm debounce
+  timeout (`ALARM_DEBOUNCE_MS`), timezone offset (`TIMEZONE_OFFSET_HRS` in hours),
+  warmup time, and the UI label for your specific sensor (`MQ_LABEL`, e.g. `"SMOKE"` for an MQ-2).
 
 ## How it works
 
