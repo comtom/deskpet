@@ -16,7 +16,7 @@ void Sensors::setGasBaseline() {
   if (gas_.warming) return;
   gas_.baseline = median();
   gas_.alarm = false;
-  digRun_ = 0;
+  gas_.alarmSince = 0;
 }
 
 uint16_t Sensors::median() const {
@@ -41,13 +41,19 @@ void Sensors::update(uint32_t now) {
     float t = dht_.readTemperature();
     float h = dht_.readHumidity();
     if (!isnan(t) && !isnan(h)) {
-      env_.tempC = t;
+      env_.tempC = t + DHT_TEMP_OFFSET_C;
       env_.hum = h;
       env_.ok = true;
       dhtFails_ = 0;
     } else {
       env_.ok = false;
       if (dhtFails_ < 255) dhtFails_++;
+      if (dhtFails_ == 1 || dhtFails_ % 10 == 0) {
+        Serial.printf("[DHT] read failed (t=%s h=%s, fails=%u)\n",
+          isnan(t) ? "NaN" : String(t).c_str(),
+          isnan(h) ? "NaN" : String(h).c_str(),
+          dhtFails_);
+      }
     }
   }
 
@@ -60,14 +66,6 @@ void Sensors::update(uint32_t now) {
     if (medIdx_ == 0) medFull_ = true;
     gas_.raw = medFull_ ? median() : 0;
 
-    // D0 trigger with ~300 ms debounce.
-    bool dig = digitalRead(MQ_D0) == (MQ_ACTIVE_LOW ? LOW : HIGH);
-    if (dig == gas_.digital) {
-      if (digRun_ < 255) digRun_++;
-    } else {
-      digRun_ = 1;
-    }
-    if (digRun_ >= 3) gas_.digital = dig;
 
     // Heater warmup, then capture the ambient baseline once.
     if (now < warmupEnd_) {
@@ -80,13 +78,27 @@ void Sensors::update(uint32_t now) {
       }
     }
 
-    // Alarm state machine with hysteresis.
+    // Alarm: analog ratio only, time-debounced to prevent flapping.
     if (!gas_.warming && gas_.baseline > 0) {
       float ratio = (float)gas_.raw / (float)gas_.baseline;
-      if (!gas_.alarm && (gas_.digital || ratio >= MQ_ALARM_HI)) {
-        gas_.alarm = true;
-      } else if (gas_.alarm && !gas_.digital && ratio < MQ_ALARM_LO) {
+      if (!gas_.alarm && ratio >= MQ_ALARM_HI) {
+        if (gas_.alarmSince == 0) gas_.alarmSince = now;
+        if (now - gas_.alarmSince >= ALARM_DEBOUNCE_MS) {
+          gas_.alarm = true;
+          Serial.printf("[MQ] ALARM raw=%u base=%u ratio=%.2f\n",
+            gas_.raw, (uint16_t)gas_.baseline, ratio);
+        }
+      } else if (gas_.alarm && ratio < MQ_ALARM_LO) {
         gas_.alarm = false;
+        gas_.alarmSince = 0;
+        Serial.printf("[MQ] CLEAR raw=%u base=%u ratio=%.2f\n",
+          gas_.raw, (uint16_t)gas_.baseline, ratio);
+      } else if (!gas_.alarm) {
+        gas_.alarmSince = 0;
+      }
+      if (!gas_.alarm && now % 5000 < 100) {
+        Serial.printf("[MQ] ok raw=%u base=%u ratio=%.2f\n",
+          gas_.raw, (uint16_t)gas_.baseline, ratio);
       }
     }
   }

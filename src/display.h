@@ -26,6 +26,7 @@ class Display {
   void drawGas(const Sensors& sensors, uint32_t now);
   void drawInfo(uint32_t now);
   void drawBar(const char* title);
+  void drawTime(const char* title);
   void drawHint(const char* text);
   void drawFace(const Pet& pet, uint32_t now);
   void drawHeart(int x, int y);

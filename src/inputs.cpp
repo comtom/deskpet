@@ -5,7 +5,7 @@ namespace {
 // One quadrature cycle per detent = 2 edges on CLK.
 volatile int32_t encPos = 0;
 
-void onEncEdge() {
+void IRAM_ATTR onEncEdge() {
   // Sample DT on every CLK edge (2 counts per full cycle).
   if (digitalRead(ENC_DT)) encPos++;
   else encPos--;
@@ -16,6 +16,7 @@ void Inputs::begin() {
   pinMode(ENC_SW, INPUT_PULLUP);
   pinMode(BOOT_BTN_PIN, INPUT_PULLUP);
   attachInterrupt(digitalPinToInterrupt(ENC_CLK), onEncEdge, CHANGE);
+  pinMode(ENC_DT, INPUT_PULLUP);
   btns_[0].pin = ENC_SW;
   btns_[1].pin = BOOT_BTN_PIN;
 }

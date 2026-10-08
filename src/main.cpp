@@ -1,9 +1,8 @@
 #include <Arduino.h>
 #include "config.h"
+#include <WiFi.h>
 #include "display.h"
 #include "inputs.h"
-#include "notify.h"
-#include "pet.h"
 #include "sensors.h"
 
 static Display display;
@@ -18,6 +17,7 @@ static uint8_t prevDhtFails = 0;
 static bool prevGasAlarm = false;
 static bool prevWarming = true;
 
+uint32_t ntpEpoch = 0;
 void setup() {
   Serial.begin(115200);
   delay(200);
@@ -25,6 +25,17 @@ void setup() {
 
   notify.begin();
   inputs.begin();
+  // WiFi + NTP
+  WiFi.begin("BoraBora", "6patas3snorkels");
+  { uint32_t start = millis(); while (WiFi.status() != WL_CONNECTED && millis() - start < 10000) { delay(500); Serial.print("."); } }
+  if (WiFi.status() == WL_CONNECTED) {
+    Serial.println("\n[WiFi] connected");
+    configTime(TIMEZONE_OFFSET_HRS * 3600, 0, "pool.ntp.org", "time.nist.gov");
+    struct tm t; uint32_t waitEnd = millis() + 5000;
+    while (!getLocalTime(&t) && millis() < waitEnd) { delay(100); }
+    if (t.tm_year > 70) { ntpEpoch = (uint32_t)time(nullptr) - TIMEZONE_OFFSET_HRS * 3600; Serial.println("[NTP] time synced"); }
+    else { Serial.println("[NTP] sync failed"); }
+  } else { Serial.println("[WiFi] connect failed"); }
   sensors.begin();
   pet.begin();
   pinMode(USER_LED_PIN, OUTPUT);
@@ -34,7 +45,7 @@ void setup() {
   if (!displayOk) {
     Serial.println("[DeskPet] WARNING: no OLED on I2C (SDA=21 SCL=22, addr 0x3C/0x3D?)");
   } else {
-    notify.push("DESKPET", "online - rotate to explore", 5000);
+    notify.push("DESKPET", "ready - rotate to explore", 5000);
   }
   notify.push(MQ_LABEL, "warming up 60s", 4000);
 }

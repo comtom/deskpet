@@ -1,5 +1,8 @@
 #include "display.h"
 #include "config.h"
+// Time formatting for NTP clock.
+#include <time.h>
+
 #include <Wire.h>
 
 bool Display::begin() {
@@ -40,6 +43,25 @@ void Display::drawBar(const char* title) {
   u8g2_.drawStr(0, 9, title);
   u8g2_.drawLine(0, 12, 127, 12);
 }
+void Display::drawTime(const char* title) {
+  u8g2_.setDrawColor(1);
+  u8g2_.setFont(u8g2_font_6x10_tr);
+  extern uint32_t ntpEpoch;
+  if (ntpEpoch > 0) {
+    struct tm t;
+    time_t t_val = ntpEpoch + TIMEZONE_OFFSET_HRS * 3600;
+    gmtime_r(&t_val, &t);
+    char buf[7];
+    snprintf(buf, sizeof(buf), "%02d:%02d", t.tm_hour, t.tm_min);
+    u8g2_.drawStr(0, 9, buf);
+  } else {
+    u8g2_.drawStr(0, 9, "--:--");
+  }
+  if (title[0]) {
+    u8g2_.drawStr(127 - u8g2_.getStrWidth(title), 9, title);
+  }
+  u8g2_.drawLine(0, 12, 127, 12);
+}
 
 void Display::drawHint(const char* text) {
   u8g2_.setDrawColor(1);
@@ -48,9 +70,10 @@ void Display::drawHint(const char* text) {
 }
 
 void Display::drawHome(const Pet& pet, const Sensors& sensors, uint32_t now) {
-  drawBar("DESKPET");
+  // Time at left (NTP epoch from main.cpp global).
+  drawTime("");
 
-  // Status readout in the top-right corner.
+  // Temperature + humidity readout (Celsius only).
   char buf[16];
   if (sensors.env().ok) {
     snprintf(buf, sizeof(buf), "%.0fC %.0f%%", sensors.env().tempC, sensors.env().hum);
@@ -148,13 +171,30 @@ void Display::drawInfo(uint32_t now) {
   drawBar("INFO");
   U8G2& g = u8g2_;
   char buf[24];
+
+  // Date/time from NTP if available
+  extern uint32_t ntpEpoch;
+  uint32_t epoch = ntpEpoch;
+  if (epoch > 0) {
+    time_t t = epoch + TIMEZONE_OFFSET_HRS * 3600;
+    struct tm tm;
+    gmtime_r(&t, &tm);
+    strftime(buf, sizeof(buf), "%Y-%m-%d %H:%M", &tm);
+    g.setFont(u8g2_font_6x10_tr);
+    g.drawStr(12, 24, buf);
+  } else {
+    snprintf(buf, sizeof(buf), "no NTP");
+    g.setFont(u8g2_font_5x8_tr);
+    g.drawStr(12, 24, buf);
+  }
+
+  // Uptime
   uint32_t s = now / 1000;
   snprintf(buf, sizeof(buf), "up %02u:%02u:%02u", (unsigned)(s / 3600), (unsigned)((s / 60) % 60), (unsigned)(s % 60));
   g.setFont(u8g2_font_6x10_tr);
-  g.drawStr(12, 24, buf);
-  snprintf(buf, sizeof(buf), "heap %u KB", (unsigned)(ESP.getFreeHeap() / 1024));
   g.drawStr(12, 36, buf);
-  snprintf(buf, sizeof(buf), "flash %u MB", (unsigned)(ESP.getFlashChipSize() / (1024 * 1024)));
+
+  snprintf(buf, sizeof(buf), "heap %u KB", (unsigned)(ESP.getFreeHeap() / 1024));
   g.drawStr(12, 48, buf);
   drawHint("DeskPet v0.1");
 }

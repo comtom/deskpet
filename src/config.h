@@ -9,6 +9,7 @@
 // DHT11 temperature/humidity (single data pin; add ~5k pullup to 3V3)
 #define DHT_PIN           4
 #define DHT_INTERVAL_MS   3000u
+#define DHT_TEMP_OFFSET_C   -2.0f
 
 // Flying Fish MQ gas module
 // NOTE: analogRead needs ADC1 pins only (GPIO32-39).
@@ -25,8 +26,8 @@
 #define HALL_CONFIRM    3       // consecutive samples above TRIG before triggering (~120 ms)
 
 // Rotary encoder + push buttons (encoder SW and devkit BOOT on GPIO0)
-#define ENC_CLK       13
-#define ENC_DT        14
+#define ENC_CLK       18
+#define ENC_DT        19
 #define ENC_SW        15
 #define BOOT_BTN_PIN  0       // devkit BOOT button; EN is a reset pin, not a GPIO
 #define USER_LED_PIN      2       // blue LED on most devkits; pulses per input event
@@ -47,8 +48,11 @@
 #define COLD_TEMP_C     16.0f
 
 // MQ alarm thresholds (ratio of filtered reading to baseline)
-#define MQ_ALARM_HI 1.60f
-#define MQ_ALARM_LO 1.30f  // hysteresis so the alarm doesn't flap
+#define MQ_ALARM_HI 2.00f
+#define MQ_ALARM_LO 1.40f  // hysteresis so the alarm doesn't flap
+#define ALARM_DEBOUNCE_MS 30000u  // ratio must persist this long before alarming
+// Timezone offset from UTC in hours (adjust for your location)
+#define TIMEZONE_OFFSET_HRS   2
 
 // UI
 #define FPS_DELAY_MS 40u  // ~25 fps full-screen redraws over I2C

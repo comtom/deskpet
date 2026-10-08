@@ -15,7 +15,7 @@ struct GasReading {
   uint8_t warmPct = 0;   // heater warmup progress 0-100
   bool warming = true;
   bool alarm = false;    // hysteresis state machine output
-  bool digital = false;  // debounced D0 trigger state
+  uint32_t alarmSince = 0;   // millis when alarm condition first met
 };
 
 // DHT11 (3 s poll) + MQ gas module (100 ms median filter, warmup, baseline,
@@ -50,7 +50,6 @@ class Sensors {
   bool medFull_ = false;
   uint32_t nextMqSample_ = 0;
   uint32_t warmupEnd_ = 0;
-  uint8_t digRun_ = 0;  // consecutive matching D0 samples (debounce)
   // Hall effect (built-in ESP32 sensor): boot-calibrated baseline + hysteresis.
   int32_t hallSum_ = 0;
   uint8_t hallN_ = 0;
