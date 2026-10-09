@@ -158,8 +158,8 @@ void loop() {
             break;
           case Screen::TIMER:
             timer_handle_input(screen_name(screen), ev, now);
-            break;
         }
+        break;
       case InputEvent::BTN_LONG: {
         bool consumed = timer_handle_input(screen_name(screen), ev, now);
         if (consumed) break;

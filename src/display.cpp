@@ -258,7 +258,7 @@ void Display::drawTimer(uint32_t now, const Sensors& sensors) {
     int m = (total_sec / 60) % 60;
     snprintf(tbuf, sizeof(tbuf), "%02d:%02d", h, m);
     g.setFont(u8g2_font_logisoso16_tf);
-    g.drawStr((128 - g.getStrWidth(tbuf)) / 2, 42, tbuf);
+    g.drawStr((128 - g.getStrWidth(tbuf)) / 2, 39, tbuf);
     drawHint("rot:adjust  btn:start");
   } else {
     // Running or paused — very large countdown
@@ -268,7 +268,7 @@ void Display::drawTimer(uint32_t now, const Sensors& sensors) {
     int s = total_sec % 60;
     snprintf(tbuf, sizeof(tbuf), "%02d:%02d:%02d", h, m, s);
     g.setFont(u8g2_font_logisoso16_tf);
-    g.drawStr((128 - g.getStrWidth(tbuf)) / 2, 42, tbuf);
+    g.drawStr((128 - g.getStrWidth(tbuf)) / 2, 39, tbuf);
     if (timer.state == TimerState::PAUSED) {
       g.setFont(u8g2_font_5x8_tr);
       g.drawStr((128 - g.getStrWidth("PAUSED")) / 2, 48, "PAUSED");
