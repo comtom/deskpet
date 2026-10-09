@@ -180,7 +180,8 @@ void Display::drawGas(const Sensors& sensors, uint32_t now) {
   drawHint("btn:set baseline");
 }
 void Display::drawInfo(uint32_t now) {
-  u8g2_.drawStr(95, 9, "v0.1");
+  u8g2_.setFont(u8g2_font_5x8_tr);
+  u8g2_.drawStr(110, 9, "v0.1");
   drawBar("INFO");
   U8G2& g = u8g2_;
   char buf[24];

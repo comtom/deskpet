@@ -44,8 +44,8 @@
 #define GAZE_MAX_MS     9000u
 #define POKE_HAPPY_MS   2500u
 #define SLEEP_AFTER_MS  300000u  // 5 min without input -> sleepy
-#define HOT_TEMP_C      30.0f
-#define COLD_TEMP_C     16.0f
+#define HOT_TEMP_C      24.0f
+#define COLD_TEMP_C     21.0f
 
 // MQ alarm thresholds (ratio of filtered reading to baseline)
 #define MQ_ALARM_HI 2.00f
