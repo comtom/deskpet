@@ -1,6 +1,9 @@
+#include <esp_http_server.h>
 #include <Arduino.h>
 #include <WiFi.h>
-#include <esp_http_server.h>
+#include "config.h"
+#include "display.h"
+#include "pet.h"
 
 static void (*pushFn)(const char*, const char*) = nullptr;
 // Status page: expose device state via HTTP.
@@ -8,6 +11,9 @@ extern Screen screen;
 extern bool displayOk;
 extern bool ntpSynced;
 extern const Sensors& getSensors();
+extern const char* pet_mood_name(Mood m);
+extern Pet pet;
+static esp_err_t notify_handler(httpd_req_t* req);
 static esp_err_t status_handler(httpd_req_t* req) {
   extern const char* screen_name(Screen s);
   struct tm t;
@@ -36,14 +42,67 @@ static esp_err_t status_handler(httpd_req_t* req) {
     strcpy(gas_str, "warm");
   }
 
-  char display_str[4] = "OK";
+  char display_str[5] = "OK";
   if (!displayOk) strcpy(display_str, "FAIL");
   char ntp_str[16] = "";
   if (!ntpSynced) strcat(ntp_str, " (NTP off)");
   char alarm_part[32] = "";
   if (gas.alarm) snprintf(alarm_part, sizeof(alarm_part), "<br><b>ALARM</b>");
 
-  char out[1024];
+  const char* wifi_status = "--";
+  switch (WiFi.status()) {
+    case WL_CONNECTED:     wifi_status = "Connected"; break;
+    case WL_CONNECT_FAILED: wifi_status = "Failed"; break;
+    case WL_IDLE_STATUS:   wifi_status = "Idle"; break;
+    default:               wifi_status = "Unknown"; break;
+  }
+
+  char mood_str[16];
+  snprintf(mood_str, sizeof(mood_str), "%s", pet_mood_name(pet.mood()));
+
+  // Settings rows (non-pin config.h defines)
+  const char* settings[] = {
+    "DHT_INTERVAL_MS", "3000u",
+    "DHT_TEMP_OFFSET_C", "-2.0f",
+    "MQ_ACTIVE_LOW", "true",
+    "MQ_WARMUP_MS", "60000u",
+    "HALL_SAMPLES", "25",
+    "HALL_TRIG", "45",
+    "HALL_RELEASE", "25",
+    "HALL_CONFIRM", "3",
+    "USER_LED_ACTIVE_LOW", "false",
+    "USER_LED_FLASH_MS", "300u",
+    "ENC_INVERT", "false",
+    "BTN_LONG_MS", "800u",
+    "BLINK_MIN_MS", "2500u",
+    "BLINK_MAX_MS", "6000u",
+    "BLINK_DUR_MS", "150u",
+    "GAZE_MIN_MS", "4000u",
+    "GAZE_MAX_MS", "9000u",
+    "POKE_HAPPY_MS", "2500u",
+    "SLEEP_AFTER_MS", "300000u",
+    "HOT_TEMP_C", "30.0f",
+    "COLD_TEMP_C", "16.0f",
+    "MQ_ALARM_HI", "2.00f",
+    "MQ_ALARM_LO", "1.40f",
+    "ALARM_DEBOUNCE_MS", "30000u",
+    "TIMEZONE_OFFSET_HRS", "2",
+    "FPS_DELAY_MS", "40u",
+    "HEARTBEAT_MS", "10000u"
+  };
+  int nsettings = sizeof(settings) / sizeof(settings[0]);
+
+  // Build settings rows
+  char settings_html[2048];
+  int si = 0;
+  for (int i = 0; i < nsettings; i += 2) {
+    si += snprintf(settings_html + si, sizeof(settings_html) - si,
+      "<tr><th>%s</th><td class=\"val\">%s</td></tr>\n",
+      settings[i], settings[i + 1]);
+  }
+
+  // Build combined output
+  char out[4096];
   int n = snprintf(out, sizeof(out),
     "<!DOCTYPE html><html><head>"
     "<meta charset=\"utf-8\">"
@@ -61,41 +120,62 @@ static esp_err_t status_handler(httpd_req_t* req) {
     "<tr><th>Screen</th><td class=\"val\">%s</td></tr>"
     "<tr><th>Display</th><td class=\"val\">%s</td></tr>"
     "<tr><th>Time</th><td class=\"val\">%s%s</td></tr>"
+    "<tr><th>Mood</th><td class=\"val\">%s</td></tr>"
+    "<tr><th>WiFi</th><td class=\"val\">%s</td></tr>"
     "<tr><th>Temperature</th><td class=\"val\">%s °C</td></tr>"
     "<tr><th>Humidity</th><td class=\"val\">%s %%</td></tr>"
     "<tr><th>%s Ratio</th><td class=\"val\">%s%s</td></tr>"
     "</table>"
+    "<br><details><summary>Settings</summary>"
+    "<table>%s"
+    "</table></details>"
     "</body></html>",
     screen_name(screen),
     display_str,
     time_buf, ntp_str,
+    mood_str,
+    wifi_status,
     temp_str,
     hum_str,
-    MQ_LABEL, gas_str, alarm_part);
+    MQ_LABEL, gas_str, alarm_part,
+    settings_html);
 
   httpd_resp_set_type(req, "text/html");
   httpd_resp_sendstr(req, out);
   return ESP_OK;
 }
+void notifyWifiBegin(void (*fn)(const char*, const char*)) {
+  pushFn = fn;
 
-PUT 67*:\
-  if (httpd_start(&server, &config) == ESP_OK) {\
-    httpd_uri_t notify_uri = {\
-      .uri = "/notify",\
-      .method = HTTP_POST,\
-      .handler = notify_handler,\
-      .user_ctx = NULL\
-    };\
-    httpd_register_uri_handler(server, &notify_uri);\
-\
-    httpd_uri_t status_uri = {\
-      .uri = "/",\
-      .method = HTTP_GET,\
-      .handler = status_handler,\
-      .user_ctx = NULL\
-    };\
-    httpd_register_uri_handler(server, &status_uri);\
-  }\
+  httpd_config_t config = HTTPD_DEFAULT_CONFIG();
+  config.server_port = 8080;
+  config.stack_size = 16384;
+  config.max_open_sockets = 4;
+  config.lru_purge_enable = true;
+  config.recv_wait_timeout = 2;
+  config.send_wait_timeout = 2;
+  config.core_id = 1;
+
+  httpd_handle_t server = NULL;
+  if (httpd_start(&server, &config) == ESP_OK) {
+    httpd_uri_t notify_uri = {
+      .uri = "/notify",
+      .method = HTTP_POST,
+      .handler = notify_handler,
+      .user_ctx = NULL
+    };
+    httpd_register_uri_handler(server, &notify_uri);
+
+    httpd_uri_t status_uri = {
+      .uri = "/",
+      .method = HTTP_GET,
+      .handler = status_handler,
+      .user_ctx = NULL
+    };
+    httpd_register_uri_handler(server, &status_uri);
+  }
+}
+
 
 static esp_err_t notify_handler(httpd_req_t* req) {
   // Read request body into fixed buffer
@@ -144,29 +224,6 @@ static esp_err_t notify_handler(httpd_req_t* req) {
   return ESP_OK;
 }
 
-void notifyWifiBegin(void (*fn)(const char*, const char*)) {
-  pushFn = fn;
-
-  httpd_config_t config = HTTPD_DEFAULT_CONFIG();
-  config.server_port = 8080;
-  config.stack_size = 16384;
-  config.max_open_sockets = 4;
-  config.lru_purge_enable = true;
-  config.recv_wait_timeout = 2;
-  config.send_wait_timeout = 2;
-  config.core_id = 1;
-
-  httpd_handle_t server = NULL;
-  if (httpd_start(&server, &config) == ESP_OK) {
-    httpd_uri_t uri = {
-      .uri = "/notify",
-      .method = HTTP_POST,
-      .handler = notify_handler,
-      .user_ctx = NULL
-    };
-    httpd_register_uri_handler(server, &uri);
-  }
-}
 
 void notifyWifiTick() {
   // IDF http_server handles everything internally
