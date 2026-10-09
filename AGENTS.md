@@ -26,6 +26,28 @@ curl -X POST http://192.168.3.2:8080/notify --data '{"title":"Alert","body":"MQ 
 
 Curl returns `OK` on success. Title max 19 chars, body max 47 chars (null-terminated). Truncated silently if longer.
 
+### Countdown Timer
+
+Set a timer remotely (1–7200 seconds = 2 hours max):
+
+```sh
+# Start a 5-minute timer
+curl -X POST http://192.168.3.2:8080/timer?n=300
+
+# Check current state
+curl http://192.168.3.2:8080/timer
+# {"state":"running","remaining":245}
+```
+
+Returns `OK` on success, `ERR n must be 1-7200` on invalid input. GET returns JSON with state (`idle`/`running`/`paused`/`setup`) and remaining seconds.
+A valid POST switches the device to the dedicated TIMER screen automatically.
+
+### Device Controls (TIMER screen)
+- **Encoder rotation** — adjust timer duration in 1-minute steps (0–2h). Only active during SETUP mode.
+- **Short press** — enter SETUP, confirm+start timer, or toggle pause/resume.
+- **Long press** — cancel setup, or clear running/paused timer and go home.
+Timer expiry flashes the LED for 30s.
+
 ### WiFi Configuration
 
 SSID and password are in `config.h`. NTP syncs at boot; WiFi stays connected for the HTTP server.

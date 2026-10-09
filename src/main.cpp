@@ -5,6 +5,7 @@
 #include "inputs.h"
 #include "notify_wifi.h"
 #include "pet.h"
+#include "timer.h"
 
 Display display;
 Pet pet;
@@ -30,6 +31,7 @@ const char* screen_name(Screen s) {
     case Screen::ENV:  return "WEATHER";
     case Screen::GAS:  return "GAS";
     case Screen::INFO: return "INFO";
+    case Screen::TIMER: return "TIMER";
   }
   return "?";
 }
@@ -120,12 +122,20 @@ void loop() {
     if (ev == InputEvent::BTN_LONG) Serial.println("[DeskPet] btn long");
     switch (ev) {
       case InputEvent::ROT_CW:
-        screen = (Screen)(((int)screen + 1) % SCREEN_COUNT);
-        Serial.printf("[DeskPet] screen -> %d (%s)\n", (int)screen, screen_name(screen));
+        if (screen == Screen::TIMER && timer_handle_input(screen_name(screen), ev, now)) {
+          // rotation consumed by timer setup
+        } else {
+          screen = (Screen)(((int)screen + 1) % SCREEN_COUNT);
+          Serial.printf("[DeskPet] screen -> %d (%s)\n", (int)screen, screen_name(screen));
+        }
         break;
       case InputEvent::ROT_CCW:
-        screen = (Screen)(((int)screen + SCREEN_COUNT - 1) % SCREEN_COUNT);
-        Serial.printf("[DeskPet] screen -> %d (%s)\n", (int)screen, screen_name(screen));
+        if (screen == Screen::TIMER && timer_handle_input(screen_name(screen), ev, now)) {
+          // rotation consumed by timer setup
+        } else {
+          screen = (Screen)(((int)screen + SCREEN_COUNT - 1) % SCREEN_COUNT);
+          Serial.printf("[DeskPet] screen -> %d (%s)\n", (int)screen, screen_name(screen));
+        }
         break;
       case InputEvent::BTN_SHORT:
         switch (screen) {
@@ -142,18 +152,29 @@ void loop() {
             notify.push(MQ_LABEL, "baseline updated", 3000);
             break;
           case Screen::INFO:
-            retryNTPSync();
+            if (timer.state == TimerState::IDLE || !timer_handle_input(screen_name(screen), ev, now)) {
+              retryNTPSync();
+            }
+            break;
+          case Screen::TIMER:
+            timer_handle_input(screen_name(screen), ev, now);
+            break;
         }
-        break;
-      case InputEvent::BTN_LONG:
+      case InputEvent::BTN_LONG: {
+        bool consumed = timer_handle_input(screen_name(screen), ev, now);
+        if (consumed) break;
+        // Only go home if timer was running/paused (clear action).
+        // If timer is IDLE/SETUP, timer_handle_input already handled it.
         screen = Screen::HOME;
         notify.push("DESKPET", "back home", 2000);
         break;
+      }
     }
   }
   notifyWifiTick();
   // --- Sensors + transition notifications ---------------------------------
   sensors.update(now);
+  timer_update(now);
   static bool prevMagnet = false;
   if (sensors.magnet() != prevMagnet) {
     prevMagnet = sensors.magnet();

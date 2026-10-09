@@ -6,8 +6,8 @@
 #include "sensors.h"
 #include "notify.h"
 
-enum class Screen : uint8_t { HOME, ENV, GAS, INFO };
-constexpr uint8_t SCREEN_COUNT = 4;
+enum class Screen : uint8_t { HOME, ENV, GAS, INFO, TIMER };
+constexpr uint8_t SCREEN_COUNT = 5;
 
 // 128x64 SSD1306 over I2C (u8g2). Layout: top status bar (y 0-12), content
 // area (y 13-52), bottom hint line (y 53-63). Notifications draw as an
@@ -25,6 +25,7 @@ class Display {
   void drawEnv(const Sensors& sensors);
   void drawGas(const Sensors& sensors, uint32_t now);
   void drawInfo(uint32_t now);
+  void drawTimer(uint32_t now, const Sensors& sensors);
   void drawBar(const char* title);
   void drawTime(const char* title);
   void drawHint(const char* text);

@@ -5,6 +5,7 @@
 #include <time.h>
 
 #include <Wire.h>
+#include "timer.h"
 
 bool Display::begin() {
   Wire.begin(OLED_SDA, OLED_SCL);
@@ -29,6 +30,7 @@ void Display::render(Screen s, const Pet& pet, const Sensors& sensors, const Not
       case Screen::ENV:  drawEnv(sensors); break;
       case Screen::GAS:  drawGas(sensors, now); break;
       case Screen::INFO: drawInfo(now); break;
+      case Screen::TIMER: drawTimer(now, sensors); break;
     }
     char title[20] = {0};
     char body[48] = {0};
@@ -183,7 +185,7 @@ void Display::drawInfo(uint32_t now) {
   U8G2& g = u8g2_;
   char buf[24];
 
-  // Date/time from NTP, compile-time fallback, or nothing
+  // Date/time (timer shown on dedicated TIMER screen)
   extern bool ntpSynced;
   extern bool timeFallback;
   if (ntpSynced) {
@@ -195,7 +197,6 @@ void Display::drawInfo(uint32_t now) {
     g.setFont(u8g2_font_6x10_tr);
     g.drawStr(12, 24, buf);
   } else if (timeFallback) {
-    // Compile-time fallback — drop seconds to fit OLED
     char tbuf[6];
     strncpy(tbuf, __TIME__, 5); tbuf[5] = '\0';
     snprintf(buf, sizeof(buf), "built: %s %s", __DATE__, tbuf);
@@ -227,6 +228,53 @@ void Display::drawInfo(uint32_t now) {
     snprintf(buf, sizeof(buf), "no wifi");
   }
   g.drawStr(12, 60, buf);
+}
+
+void Display::drawTimer(uint32_t now, const Sensors& sensors) {
+  U8G2& g = u8g2_;
+  extern TimerData timer;
+  uint32_t rem = timer_remaining_ms();
+  char tbuf[16];
+
+  // Temp + humidity at top right (like home screen).
+  g.setFont(u8g2_font_5x8_tr);
+  if (sensors.env().ok) {
+    snprintf(tbuf, sizeof(tbuf), "%.0fC %.0f%%", sensors.env().tempC, sensors.env().hum);
+  } else {
+    snprintf(tbuf, sizeof(tbuf), "-- --");
+  }
+  g.drawStr(127 - g.getStrWidth(tbuf), 9, tbuf);
+
+  drawBar("TIMER");
+
+  if (timer.state == TimerState::IDLE) {
+    snprintf(tbuf, sizeof(tbuf), "no timer");
+    g.setFont(u8g2_font_6x10_tr);
+    g.drawStr((128 - g.getStrWidth(tbuf)) / 2, 38, tbuf);
+    drawHint("btn:start");
+  } else if (timer.state == TimerState::SETUP) {
+    uint32_t total_sec = rem / 1000;
+    int h = (total_sec / 3600) % 100;
+    int m = (total_sec / 60) % 60;
+    snprintf(tbuf, sizeof(tbuf), "%02d:%02d", h, m);
+    g.setFont(u8g2_font_logisoso16_tf);
+    g.drawStr((128 - g.getStrWidth(tbuf)) / 2, 42, tbuf);
+    drawHint("rot:adjust  btn:start");
+  } else {
+    // Running or paused — very large countdown
+    uint32_t total_sec = rem / 1000;
+    int h = (total_sec / 3600) % 100;
+    int m = (total_sec / 60) % 60;
+    int s = total_sec % 60;
+    snprintf(tbuf, sizeof(tbuf), "%02d:%02d:%02d", h, m, s);
+    g.setFont(u8g2_font_logisoso16_tf);
+    g.drawStr((128 - g.getStrWidth(tbuf)) / 2, 42, tbuf);
+    if (timer.state == TimerState::PAUSED) {
+      g.setFont(u8g2_font_5x8_tr);
+      g.drawStr((128 - g.getStrWidth("PAUSED")) / 2, 48, "PAUSED");
+    }
+    drawHint("btn:pause res");
+  }
 }
 
 // --- Pet face -------------------------------------------------------------

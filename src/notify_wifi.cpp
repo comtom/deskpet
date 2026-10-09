@@ -4,6 +4,7 @@
 #include "config.h"
 #include "display.h"
 #include "pet.h"
+#include "timer.h"
 
 static void (*pushFn)(const char*, const char*) = nullptr;
 // Status page: expose device state via HTTP.
@@ -154,6 +155,50 @@ static esp_err_t status_handler(httpd_req_t* req) {
   httpd_resp_sendstr(req, out);
   return ESP_OK;
 }
+// Timer endpoints: POST /timer?n=SECONDS, GET /timer
+static esp_err_t timer_post_handler(httpd_req_t* req) {
+  // Parse query string for ?n=SECONDS (no body needed)
+  const char* q = strchr(req->uri, '?');
+  int seconds = 0;
+  if (q) {
+    const char* nStart = strstr(q, "n=");
+    if (nStart) {
+      seconds = atoi(nStart + 2);
+    }
+  }
+
+  if (seconds < 1 || seconds > 7200) {
+    httpd_resp_sendstr(req, "ERR n must be 1-7200");
+    return ESP_FAIL;
+  }
+
+  timer.target_ms = millis() + (uint32_t)seconds * 1000u;
+  timer.remaining_ms = (uint32_t)seconds * 1000u;
+  timer.state = TimerState::RUNNING;
+  Serial.printf("[TIMER] set via web: %d s\n", seconds);
+  screen = Screen::TIMER;
+
+  httpd_resp_set_type(req, "text/plain");
+  httpd_resp_sendstr(req, "OK");
+  return ESP_OK;
+}
+
+static esp_err_t timer_get_handler(httpd_req_t* req) {
+  char out[256];
+  const char* state_str = "idle";
+  switch (timer.state) {
+    case TimerState::RUNNING: state_str = "running"; break;
+    case TimerState::PAUSED:  state_str = "paused"; break;
+    case TimerState::SETUP:   state_str = "setup"; break;
+    default: break;
+  }
+  uint32_t rem = timer_remaining_secs();
+  snprintf(out, sizeof(out), "{\"state\":\"%s\",\"remaining\":%lu}",
+           state_str, (unsigned long)rem);
+  httpd_resp_set_type(req, "application/json");
+  httpd_resp_sendstr(req, out);
+  return ESP_OK;
+}
 void notifyWifiBegin(void (*fn)(const char*, const char*)) {
   pushFn = fn;
 
@@ -183,6 +228,21 @@ void notifyWifiBegin(void (*fn)(const char*, const char*)) {
       .user_ctx = NULL
     };
     httpd_register_uri_handler(server, &status_uri);
+    httpd_uri_t timer_post_uri = {
+      .uri = "/timer",
+      .method = HTTP_POST,
+      .handler = timer_post_handler,
+      .user_ctx = NULL
+    };
+    httpd_register_uri_handler(server, &timer_post_uri);
+
+    httpd_uri_t timer_get_uri = {
+      .uri = "/timer",
+      .method = HTTP_GET,
+      .handler = timer_get_handler,
+      .user_ctx = NULL
+    };
+    httpd_register_uri_handler(server, &timer_get_uri);
   }
 }
 
