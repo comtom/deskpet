@@ -52,7 +52,7 @@
 #define MQ_ALARM_LO 1.40f  // hysteresis so the alarm doesn't flap
 #define ALARM_DEBOUNCE_MS 30000u  // ratio must persist this long before alarming
 // Timezone offset from UTC in hours (adjust for your location)
-#define TIMEZONE_OFFSET_HRS   0
+#define TIMEZONE_OFFSET_HRS   2
 
 // UI
 #define FPS_DELAY_MS 40u  // ~25 fps full-screen redraws over I2C

@@ -46,10 +46,11 @@ void Display::drawBar(const char* title) {
 void Display::drawTime(const char* title) {
   u8g2_.setDrawColor(1);
   u8g2_.setFont(u8g2_font_6x10_tr);
-  extern uint32_t ntpEpoch;
-  if (ntpEpoch > 0) {
+  extern bool ntpSynced;
+  if (ntpSynced) {
+    int32_t tz_secs = (int32_t)TIMEZONE_OFFSET_HRS * 3600;
+    time_t t_val = time(nullptr) + tz_secs;
     struct tm t;
-    time_t t_val = ntpEpoch + TIMEZONE_OFFSET_HRS * 3600;
     gmtime_r(&t_val, &t);
     char buf[7];
     snprintf(buf, sizeof(buf), "%02d:%02d", t.tm_hour, t.tm_min);
@@ -173,13 +174,13 @@ void Display::drawInfo(uint32_t now) {
   char buf[24];
 
   // Date/time from NTP if available
-  extern uint32_t ntpEpoch;
-  uint32_t epoch = ntpEpoch;
-  if (epoch > 0) {
-    time_t t = epoch + TIMEZONE_OFFSET_HRS * 3600;
-    struct tm tm;
-    gmtime_r(&t, &tm);
-    strftime(buf, sizeof(buf), "%Y-%m-%d %H:%M", &tm);
+  extern bool ntpSynced;
+  if (ntpSynced) {
+    int32_t tz_secs = (int32_t)TIMEZONE_OFFSET_HRS * 3600;
+    time_t t_val = time(nullptr) + tz_secs;
+    struct tm t;
+    gmtime_r(&t_val, &t);
+    strftime(buf, sizeof(buf), "%Y-%m-%d %H:%M", &t);
     g.setFont(u8g2_font_6x10_tr);
     g.drawStr(12, 24, buf);
   } else {

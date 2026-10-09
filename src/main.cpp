@@ -17,7 +17,17 @@ static uint8_t prevDhtFails = 0;
 static bool prevGasAlarm = false;
 static bool prevWarming = true;
 
-uint32_t ntpEpoch = 0;
+static const char* screen_name(Screen s) {
+  switch (s) {
+    case Screen::HOME: return "PET";
+    case Screen::ENV:  return "WEATHER";
+    case Screen::GAS:  return "GAS";
+    case Screen::INFO: return "INFO";
+  }
+  return "?";
+}
+
+bool ntpSynced = false;
 void setup() {
   Serial.begin(115200);
   delay(200);
@@ -33,7 +43,7 @@ void setup() {
     configTime(TIMEZONE_OFFSET_HRS * 3600, 0, "pool.ntp.org", "time.nist.gov");
     struct tm t; uint32_t waitEnd = millis() + 5000;
     while (!getLocalTime(&t) && millis() < waitEnd) { delay(100); }
-    if (t.tm_year > 70) { ntpEpoch = (uint32_t)time(nullptr) - TIMEZONE_OFFSET_HRS * 3600; Serial.println("[NTP] time synced"); }
+    if (t.tm_year > 70) { ntpSynced = true; Serial.println("[NTP] time synced"); }
     else { Serial.println("[NTP] sync failed"); }
   } else { Serial.println("[WiFi] connect failed"); }
   sensors.begin();
@@ -65,10 +75,11 @@ void loop() {
     switch (ev) {
       case InputEvent::ROT_CW:
         screen = (Screen)(((int)screen + 1) % SCREEN_COUNT);
-        Serial.printf("[DeskPet] screen -> %d\n", (int)screen);
+        Serial.printf("[DeskPet] screen -> %d (%s)\n", (int)screen, screen_name(screen));
         break;
       case InputEvent::ROT_CCW:
         screen = (Screen)(((int)screen + SCREEN_COUNT - 1) % SCREEN_COUNT);
+        Serial.printf("[DeskPet] screen -> %d (%s)\n", (int)screen, screen_name(screen));
         break;
       case InputEvent::BTN_SHORT:
         switch (screen) {
