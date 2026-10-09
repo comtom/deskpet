@@ -24,6 +24,8 @@ loop before adding connectivity.
 - **MQ handling** — 60 s heater warmup with progress bar, automatic baseline
   capture, median-of-8 filtering, analog ratio alarm with hysteresis and
   configurable time debounce (prevents false triggers).
+- **Web server** - status page with live sensor values, pet mood, and alarm state (optional, Wi-Fi only)
+  it also supports receiving notifications via a webhook, example: `curl -X POST http://IP_ADDRESS:8080/notify --data '{"title":"Hello","body":"hallo papatita"}'` 
 
 ## Wiring
 
@@ -79,6 +81,4 @@ loop() @ ~25 fps
 ## Next steps (once the loop is validated)
 
 - Persist the MQ baseline in NVS so it survives power cycles.
-- Wi-Fi notifications: push messages from your machine over MQTT/HTTP and render
-  them through the same `Notify` queue (the VoCat OpenCode-companion pattern).
 - Add a second OLED or an RGB LED strip for ambient mood lighting.
