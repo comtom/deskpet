@@ -4,26 +4,27 @@
 #include "display.h"
 #include "inputs.h"
 #include "notify_wifi.h"
+#include "pet.h"
 
-static Display display;
-static Pet pet;
-static Inputs inputs;
-static Sensors sensors;
-static Notify notify;
-static uint32_t ledUntilGlobal = 0;
+Display display;
+Pet pet;
+Inputs inputs;
+Sensors sensors;
+Notify notify;
+uint32_t ledUntilGlobal = 0;
 // WiFi notification callback: pushes remote messages into the Notify queue.
 static void wifiNotifyPush(const char* title, const char* body) {
   notify.push(title, body);
   if (ledUntilGlobal == 0) ledUntilGlobal = millis() + USER_LED_FLASH_MS;
 }
 
-static Screen screen = Screen::HOME;
-static bool displayOk = false;
+Screen screen = Screen::HOME;
+bool displayOk = false;
 static uint8_t prevDhtFails = 0;
 static bool prevWarming = true;
 static bool prevGasAlarm = false;
 
-static const char* screen_name(Screen s) {
+const char* screen_name(Screen s) {
   switch (s) {
     case Screen::HOME: return "PET";
     case Screen::ENV:  return "WEATHER";
@@ -33,7 +34,21 @@ static const char* screen_name(Screen s) {
   return "?";
 }
 
+const Sensors& getSensors() { return sensors; }
+const char* pet_mood_name(Mood m) {
+  switch (m) {
+    case Mood::IDLE:      return "IDLE";
+    case Mood::HAPPY:     return "HAPPY";
+    case Mood::SLEEPY:    return "SLEEPY";
+    case Mood::HOT:       return "HOT";
+    case Mood::COLD:      return "COLD";
+    case Mood::ALERT:     return "ALERT";
+  }
+  return "?";
+}
+
 bool ntpSynced = false;
+bool timeFallback = false;
 void setup() {
   Serial.begin(115200);
   delay(200);
@@ -50,9 +65,17 @@ void setup() {
     struct tm t; uint32_t waitEnd = millis() + 5000;
     while (!getLocalTime(&t) && millis() < waitEnd) { delay(100); }
     if (t.tm_year > 70) { ntpSynced = true; Serial.println("[NTP] time synced"); }
-    else { Serial.println("[NTP] sync failed"); }
+    else {
+      Serial.println("[NTP] sync failed, using compile-time fallback");
+      timeFallback = true;
+    }
     notifyWifiBegin(wifiNotifyPush);
   } else { Serial.println("[WiFi] connect failed"); }
+  // Compile-time fallback when NTP unavailable
+  if (!ntpSynced && !timeFallback) {
+    timeFallback = true;
+    Serial.println("[TIME] using compile-time date");
+  }
   sensors.begin();
   pet.begin();
   pinMode(USER_LED_PIN, OUTPUT);
@@ -65,6 +88,23 @@ void setup() {
     notify.push("DESKPET", "ready - rotate to explore", 5000);
   }
   notify.push(MQ_LABEL, "warming up 60s", 4000);
+}
+
+// Retry NTP sync: connect WiFi if needed, then attempt time sync.
+// Called from INFO screen button press.
+static void retryNTPSync() {
+  if (WiFi.status() != WL_CONNECTED) {
+    Serial.print("[TIME] WiFi not connected, connecting...");
+    WiFi.begin("BoraBora", "6patas3snorkels");
+    { uint32_t start = millis(); while (WiFi.status() != WL_CONNECTED && millis() - start < 10000) { delay(500); Serial.print("."); } }
+    if (WiFi.status() != WL_CONNECTED) { Serial.println(" failed"); return; }
+    IPAddress ip = WiFi.localIP(); Serial.printf(" IP: %d.%d.%d.%d\n", ip[0], ip[1], ip[2], ip[3]);
+  }
+  configTime(TIMEZONE_OFFSET_HRS * 3600, 0, "pool.ntp.org", "time.nist.gov");
+  struct tm t; uint32_t waitEnd = millis() + 5000;
+  while (!getLocalTime(&t) && millis() < waitEnd) { delay(100); }
+  if (t.tm_year > 70) { ntpSynced = true; timeFallback = false; Serial.println("[TIME] sync OK"); }
+  else { Serial.println("[TIME] sync failed"); }
 }
 
 void loop() {
@@ -102,7 +142,7 @@ void loop() {
             notify.push(MQ_LABEL, "baseline updated", 3000);
             break;
           case Screen::INFO:
-            break;
+            retryNTPSync();
         }
         break;
       case InputEvent::BTN_LONG:

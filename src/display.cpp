@@ -1,6 +1,7 @@
 #include "display.h"
 #include "config.h"
 // Time formatting for NTP clock.
+#include <WiFi.h>
 #include <time.h>
 
 #include <Wire.h>
@@ -47,6 +48,7 @@ void Display::drawTime(const char* title) {
   u8g2_.setDrawColor(1);
   u8g2_.setFont(u8g2_font_6x10_tr);
   extern bool ntpSynced;
+  extern bool timeFallback;
   if (ntpSynced) {
     int32_t tz_secs = (int32_t)TIMEZONE_OFFSET_HRS * 3600;
     time_t t_val = time(nullptr) + tz_secs;
@@ -55,6 +57,11 @@ void Display::drawTime(const char* title) {
     char buf[7];
     snprintf(buf, sizeof(buf), "%02d:%02d", t.tm_hour, t.tm_min);
     u8g2_.drawStr(0, 9, buf);
+  } else if (timeFallback) {
+    char tbuf[16];
+    strncpy(tbuf, __TIME__, 5); tbuf[5] = '\0';  // HH:MM only
+    char buf[24];
+    snprintf(buf, sizeof(buf), "%s %s", __DATE__, tbuf);
   } else {
     u8g2_.drawStr(0, 9, "--:--");
   }
@@ -169,12 +176,14 @@ void Display::drawGas(const Sensors& sensors, uint32_t now) {
   drawHint("btn:set baseline");
 }
 void Display::drawInfo(uint32_t now) {
+  u8g2_.drawStr(95, 9, "v0.1");
   drawBar("INFO");
   U8G2& g = u8g2_;
   char buf[24];
 
-  // Date/time from NTP if available
+  // Date/time from NTP, compile-time fallback, or nothing
   extern bool ntpSynced;
+  extern bool timeFallback;
   if (ntpSynced) {
     int32_t tz_secs = (int32_t)TIMEZONE_OFFSET_HRS * 3600;
     time_t t_val = time(nullptr) + tz_secs;
@@ -182,6 +191,13 @@ void Display::drawInfo(uint32_t now) {
     gmtime_r(&t_val, &t);
     strftime(buf, sizeof(buf), "%Y-%m-%d %H:%M", &t);
     g.setFont(u8g2_font_6x10_tr);
+    g.drawStr(12, 24, buf);
+  } else if (timeFallback) {
+    // Compile-time fallback — drop seconds to fit OLED
+    char tbuf[6];
+    strncpy(tbuf, __TIME__, 5); tbuf[5] = '\0';
+    snprintf(buf, sizeof(buf), "built: %s %s", __DATE__, tbuf);
+    g.setFont(u8g2_font_5x8_tr);
     g.drawStr(12, 24, buf);
   } else {
     snprintf(buf, sizeof(buf), "no NTP");
@@ -195,9 +211,20 @@ void Display::drawInfo(uint32_t now) {
   g.setFont(u8g2_font_6x10_tr);
   g.drawStr(12, 36, buf);
 
+  // Heap
   snprintf(buf, sizeof(buf), "heap %u KB", (unsigned)(ESP.getFreeHeap() / 1024));
+  g.setFont(u8g2_font_6x10_tr);
   g.drawStr(12, 48, buf);
-  drawHint("DeskPet v0.1");
+
+  // WiFi status + IP
+  g.setFont(u8g2_font_6x10_tr);
+  if (WiFi.status() == WL_CONNECTED) {
+    IPAddress ip = WiFi.localIP();
+    snprintf(buf, sizeof(buf), "wifi %d.%d.%d.%d", ip[0], ip[1], ip[2], ip[3]);
+  } else {
+    snprintf(buf, sizeof(buf), "no wifi");
+  }
+  g.drawStr(12, 60, buf);
 }
 
 // --- Pet face -------------------------------------------------------------
