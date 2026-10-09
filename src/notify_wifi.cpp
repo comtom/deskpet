@@ -16,12 +16,22 @@ extern Pet pet;
 static esp_err_t notify_handler(httpd_req_t* req);
 static esp_err_t status_handler(httpd_req_t* req) {
   extern const char* screen_name(Screen s);
+  extern bool ntpSynced;
   struct tm t;
   char time_buf[6];
   if (getLocalTime(&t)) {
     snprintf(time_buf, sizeof(time_buf), "%02d:%02d", t.tm_hour, t.tm_min);
+    ntpSynced = true;
   } else {
-    strcpy(time_buf, "--:--");
+    time_t now = time(nullptr);
+    if (now > 0) {
+      struct tm lt;
+      localtime_r(&now, &lt);
+      snprintf(time_buf, sizeof(time_buf), "%02d:%02d", lt.tm_hour, lt.tm_min);
+      ntpSynced = true;
+    } else {
+      strcpy(time_buf, "--:--");
+    }
   }
 
   auto& s = getSensors();

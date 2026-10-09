@@ -58,12 +58,14 @@ void Display::drawTime(const char* title) {
     snprintf(buf, sizeof(buf), "%02d:%02d", t.tm_hour, t.tm_min);
     u8g2_.drawStr(0, 9, buf);
   } else if (timeFallback) {
-    char tbuf[16];
-    strncpy(tbuf, __TIME__, 5); tbuf[5] = '\0';  // HH:MM only
+    static const char* months[] = {"Jan","Feb","Mar","Apr","May","Jun",
+                                   "Jul","Aug","Sep","Oct","Nov","Dec"};
+    int day, year; char mon[4];
+    sscanf(__DATE__, "%3s %d %d", mon, &day, &year);
+    int m = 0;
+    for (int i = 0; i < 12; i++) { if (strcmp(months[i], mon) == 0) { m = i + 1; break; } }
     char buf[24];
-    snprintf(buf, sizeof(buf), "%s %s", __DATE__, tbuf);
-  } else {
-    u8g2_.drawStr(0, 9, "--:--");
+    snprintf(buf, sizeof(buf), "%02d/%02d/%02d %s", day, m, year % 100, __TIME__);
   }
   if (title[0]) {
     u8g2_.drawStr(127 - u8g2_.getStrWidth(title), 9, title);
