@@ -16,7 +16,19 @@ Static globals in `main.cpp`: `Display`, `Pet`, `Inputs`, `Sensors`, `Notify`. N
 
 Each module follows `begin()` + `update(now)` pattern. ISR handles encoder quadrature; everything else is polled in loop.
 
-**Critical constraint: no Wi-Fi at runtime.** WiFi/NTP connect only during setup (10 s timeout), then disconnects. All logic runs offline.
+**WiFi HTTP server runs continuously on port 8080.** Accepts `POST /notify` with JSON body `{"title":"...","body":"..."}`. Messages are queued into the Notify overlay and displayed for 5 seconds. The IDF http_server task runs on core 1 with 16 KB stack.
+
+### Remote Notifications
+
+```sh
+curl -X POST http://192.168.3.2:8080/notify --data '{"title":"Alert","body":"MQ threshold exceeded"}'
+```
+
+Curl returns `OK` on success. Title max 19 chars, body max 47 chars (null-terminated). Truncated silently if longer.
+
+### WiFi Configuration
+
+SSID and password are in `config.h`. NTP syncs at boot; WiFi stays connected for the HTTP server.
 
 ## Pin Map (src/config.h)
 

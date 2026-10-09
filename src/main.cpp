@@ -3,19 +3,25 @@
 #include <WiFi.h>
 #include "display.h"
 #include "inputs.h"
-#include "sensors.h"
+#include "notify_wifi.h"
 
 static Display display;
 static Pet pet;
 static Inputs inputs;
 static Sensors sensors;
 static Notify notify;
+static uint32_t ledUntilGlobal = 0;
+// WiFi notification callback: pushes remote messages into the Notify queue.
+static void wifiNotifyPush(const char* title, const char* body) {
+  notify.push(title, body);
+  if (ledUntilGlobal == 0) ledUntilGlobal = millis() + USER_LED_FLASH_MS;
+}
 
 static Screen screen = Screen::HOME;
 static bool displayOk = false;
 static uint8_t prevDhtFails = 0;
-static bool prevGasAlarm = false;
 static bool prevWarming = true;
+static bool prevGasAlarm = false;
 
 static const char* screen_name(Screen s) {
   switch (s) {
@@ -39,12 +45,13 @@ void setup() {
   WiFi.begin("BoraBora", "6patas3snorkels");
   { uint32_t start = millis(); while (WiFi.status() != WL_CONNECTED && millis() - start < 10000) { delay(500); Serial.print("."); } }
   if (WiFi.status() == WL_CONNECTED) {
-    Serial.println("\n[WiFi] connected");
+    IPAddress ip = WiFi.localIP(); Serial.printf(" IP: %d.%d.%d.%d\n", ip[0], ip[1], ip[2], ip[3]);
     configTime(TIMEZONE_OFFSET_HRS * 3600, 0, "pool.ntp.org", "time.nist.gov");
     struct tm t; uint32_t waitEnd = millis() + 5000;
     while (!getLocalTime(&t) && millis() < waitEnd) { delay(100); }
     if (t.tm_year > 70) { ntpSynced = true; Serial.println("[NTP] time synced"); }
     else { Serial.println("[NTP] sync failed"); }
+    notifyWifiBegin(wifiNotifyPush);
   } else { Serial.println("[WiFi] connect failed"); }
   sensors.begin();
   pet.begin();
@@ -62,7 +69,6 @@ void setup() {
 
 void loop() {
   uint32_t now = millis();
-  static uint32_t ledUntil = 0;
   static bool ledOn = false;
 
   // --- Input --------------------------------------------------------------
@@ -70,7 +76,7 @@ void loop() {
     InputEvent ev = inputs.poll(now);
     if (ev == InputEvent::NONE) break;
     pet.wake(now);
-    ledUntil = now + USER_LED_FLASH_MS;
+    ledUntilGlobal = now + USER_LED_FLASH_MS;
     if (ev == InputEvent::BTN_LONG) Serial.println("[DeskPet] btn long");
     switch (ev) {
       case InputEvent::ROT_CW:
@@ -105,7 +111,7 @@ void loop() {
         break;
     }
   }
-
+  notifyWifiTick();
   // --- Sensors + transition notifications ---------------------------------
   sensors.update(now);
   static bool prevMagnet = false;
@@ -113,7 +119,7 @@ void loop() {
     prevMagnet = sensors.magnet();
     if (prevMagnet) {
       pet.poke(now);                     // happy face for POKE_HAPPY_MS
-      ledUntil = now + USER_LED_FLASH_MS; // blue LED pulse
+      ledUntilGlobal = now + USER_LED_FLASH_MS; // blue LED pulse
       Serial.printf("[DeskPet] magnet! (delta %d)\n", sensors.hallDelta());
     }
   }
@@ -148,7 +154,7 @@ void loop() {
                   (unsigned long)(now / 1000), (unsigned long)(ESP.getFreeHeap() / 1024),
                   (int)screen, (int)pet.mood());
   }
-  bool wantLed = now < ledUntil;
+  bool wantLed = now < ledUntilGlobal;
   if (wantLed != ledOn) {
     ledOn = wantLed;
     digitalWrite(USER_LED_PIN, USER_LED_ACTIVE_LOW ? !ledOn : ledOn);
