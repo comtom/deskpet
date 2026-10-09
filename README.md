@@ -12,12 +12,13 @@ loop before adding connectivity.
 
 - **Pet face** — cat head with eyes that blink, drift their gaze, and change mood:
   idle / happy (poked) / sleepy (5 min idle) / hot (>30 C) / cold (<16 C) / alert (gas alarm).
-- **4 screens** on the OLED, cycled with the encoder:
+- **5 screens** on the OLED, cycled with the encoder:
   | Screen | Content | Button action |
   |---|---|---|
   | WEATHER | big temp / humidity values | force an immediate DHT11 read |
   | GAS | live bar vs baseline, raw/base values, OK/ALARM | re-baseline to current air |
   | INFO | uptime, free heap, flash size | — |
+  | TIMER | countdown display (idle / setup / running / paused) | see Timer controls below |
 - **HOME screen** — live clock (HH:MM), pet face, temperature + humidity readout (Celsius only)
 - **Notifications** — queued title+body panels (VoCat-style): boot banner, MQ
   warmup done, gas alarm start/clear, DHT error/recovery, poke/baseline actions.
@@ -25,7 +26,27 @@ loop before adding connectivity.
   capture, median-of-8 filtering, analog ratio alarm with hysteresis and
   configurable time debounce (prevents false triggers).
 - **Web server** - status page with live sensor values, pet mood, and alarm state (optional, Wi-Fi only)
-  it also supports receiving notifications via a webhook, example: `curl -X POST http://IP_ADDRESS:8080/notify --data '{"title":"Hello","body":"hallo papatita"}'` 
+- **Timer** — 1–7200 s countdown, controllable via HTTP or on-device. Start from the web or press the encoder button on the TIMER screen; pause/resume with a short press; cancel/clear with a long press. Encoder rotation adjusts duration in SETUP mode (1 min steps). Timer expiry flashes the LED for 30 s.
+
+### Timer HTTP API
+
+```sh
+# Start a 5-minute timer
+curl -X POST http://IP_ADDRESS:8080/timer?n=300
+
+# Check current state
+curl http://IP_ADDRESS:8080/timer
+# {"state":"running","remaining":245}
+```
+
+`POST /timer?n=<seconds>` — starts timer (1–7200). Returns `OK` or `ERR n must be 1-7200`.  
+`GET /timer` — returns JSON: `{"state":"idle"|"running"|"paused"|"setup","remaining":<seconds>}`.
+
+### Timer Device Controls (TIMER screen)
+
+- **Encoder rotation** — adjust timer duration in 1-minute steps (0–2 h). Only active during SETUP mode.
+- **Short press** — enter SETUP, confirm + start timer, or toggle pause/resume.
+- **Long press** — cancel setup, or clear running/paused timer and go home.
 
 ## Wiring
 
