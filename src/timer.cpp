@@ -11,7 +11,7 @@ void timer_update(uint32_t now) {
             // Timer expired
             timer.state = TimerState::IDLE;
             timer.target_ms = 0;
-            led_trigger(30000u);  // blink LED for 30s
+            led_trigger(TIMER_EXPIRY_LED_MS);  // blink LED on expiry
             Serial.println("[TIMER] expired");
         }
     }

@@ -132,21 +132,21 @@ bool Sensors::update_and_notify(uint32_t now) {
   // --- Gas warmup transition -----------------------------------------------
   if (gas_.warming != prevWarming_) {
     prevWarming_ = gas_.warming;
-    if (!prevWarming_) notify_push(MQ_LABEL, "ready - baseline set", 4000);
+    if (!prevWarming_) notify_push(MQ_LABEL, "ready - baseline set", NOTIFY_GAS_READY_MS);
   }
 
   // --- Gas alarm transition ------------------------------------------------
   if (gas_.alarm != prevGasAlarm_) {
     prevGasAlarm_ = gas_.alarm;
-    if (prevGasAlarm_) notify_push("GAS ALARM", "high level detected", 6000);
-    else notify_push(MQ_LABEL, "air ok - alarm cleared", 4000);
+    if (prevGasAlarm_) notify_push("GAS ALARM", "high level detected", NOTIFY_GAS_ALARM_MS);
+    else notify_push(MQ_LABEL, "air ok - alarm cleared", NOTIFY_GAS_CLEARED_MS);
   }
 
   // --- DHT fail transition -------------------------------------------------
   if (dhtFails_ == 3 && prevDhtFails_ < 3) {
-    notify_push("DHT ERROR", "no response - check wiring", 6000);
+    notify_push("DHT ERROR", "no response - check wiring", NOTIFY_DHT_ERROR_MS);
   } else if (dhtFails_ == 0 && prevDhtFails_ >= 3) {
-    notify_push("DHT OK", "sensor recovered", 3000);
+    notify_push("DHT OK", "sensor recovered", NOTIFY_DHT_OK_MS);
   }
   prevDhtFails_ = dhtFails_;
 

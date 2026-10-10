@@ -61,3 +61,29 @@
 // WiFi credentials (change for your network)
 #define WIFI_SSID       "BoraBora"
 #define WIFI_PASS       "6patas3snorkels"
+
+// NTP configuration
+#define NTP_SERVER_1    "pool.ntp.org"
+#define NTP_SERVER_2    "time.nist.gov"
+#define NTP_SYNC_TIMEOUT_MS 5000u   // max wait for time sync after configTime()
+#define WIFI_CONNECT_TIMEOUT_MS 10000u  // max wait for WiFi connection
+
+// Web server (HTTP on port 8080)
+#define WEBSERVER_PORT          8080
+#define WEBSERVER_STACK_SIZE    16384
+#define WEBSERVER_MAX_SOCKETS   4
+
+// Notification durations (ms) — override defaults for specific transitions
+#define NOTIFY_BOOT_MS          5000u
+#define NOTIFY_WARMUP_MS        4000u
+#define NOTIFY_GAS_READY_MS     4000u
+#define NOTIFY_GAS_ALARM_MS     6000u
+#define NOTIFY_GAS_CLEARED_MS   4000u
+#define NOTIFY_DHT_ERROR_MS     6000u
+#define NOTIFY_DHT_OK_MS        3000u
+#define NOTIFY_WEATHER_READ_MS  2500u
+#define NOTIFY_BASELINE_MS      3000u
+#define NOTIFY_HOME_MS          2000u
+
+// Timer expiry LED flash duration
+#define TIMER_EXPIRY_LED_MS     30000u

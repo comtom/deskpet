@@ -29,13 +29,13 @@ void setup() {
 
   // WiFi + NTP — inline because framework only exposes WiFi in main sketch context.
   WiFi.begin(WIFI_SSID, WIFI_PASS);
-  { uint32_t start = millis(); while (WiFi.status() != WL_CONNECTED && millis() - start < 10000) { delay(500); Serial.print("."); } }
+  { uint32_t start = millis(); while (WiFi.status() != WL_CONNECTED && millis() - start < WIFI_CONNECT_TIMEOUT_MS) { delay(500); Serial.print("."); } }
 
   if (WiFi.status() == WL_CONNECTED) {
     IPAddress ip = WiFi.localIP();
     Serial.printf(" IP: %d.%d.%d.%d\n", ip[0], ip[1], ip[2], ip[3]);
-    configTime(TIMEZONE_OFFSET_HRS * 3600, 0, "pool.ntp.org", "time.nist.gov");
-    struct tm t; uint32_t waitEnd = millis() + 5000;
+    configTime(TIMEZONE_OFFSET_HRS * 3600, 0, NTP_SERVER_1, NTP_SERVER_2);
+    struct tm t; uint32_t waitEnd = millis() + NTP_SYNC_TIMEOUT_MS;
     while (!getLocalTime(&t) && millis() < waitEnd) { delay(100); }
 
     if (t.tm_year > 70) {
@@ -61,9 +61,9 @@ void setup() {
   if (!displayOk) {
     Serial.println("[DeskPet] WARNING: no OLED on I2C (SDA=21 SCL=22, addr 0x3C/0x3D?)");
   } else {
-    notify.push("DESKPET", "ready - rotate to explore", 5000);
+    notify.push("DESKPET", "ready - rotate to explore", NOTIFY_BOOT_MS);
   }
-  notify.push(MQ_LABEL, "warming up 60s", 4000);
+  notify.push(MQ_LABEL, "warming up 60s", NOTIFY_WARMUP_MS);
 }
 
 // Retry NTP sync (called from INFO screen when timer not active).
@@ -71,14 +71,14 @@ static void retryNTPSync() {
   if (WiFi.status() != WL_CONNECTED) {
     Serial.print("[TIME] WiFi not connected, connecting...");
     WiFi.begin(WIFI_SSID, WIFI_PASS);
-    { uint32_t start = millis(); while (WiFi.status() != WL_CONNECTED && millis() - start < 10000) { delay(500); Serial.print("."); } }
+    { uint32_t start = millis(); while (WiFi.status() != WL_CONNECTED && millis() - start < WIFI_CONNECT_TIMEOUT_MS) { delay(500); Serial.print("."); } }
     if (WiFi.status() != WL_CONNECTED) { Serial.println(" failed"); return; }
     IPAddress ip = WiFi.localIP();
     Serial.printf(" IP: %d.%d.%d.%d\n", ip[0], ip[1], ip[2], ip[3]);
   }
 
-  configTime(TIMEZONE_OFFSET_HRS * 3600, 0, "pool.ntp.org", "time.nist.gov");
-  struct tm t; uint32_t waitEnd = millis() + 5000;
+  configTime(TIMEZONE_OFFSET_HRS * 3600, 0, NTP_SERVER_1, NTP_SERVER_2);
+  struct tm t; uint32_t waitEnd = millis() + NTP_SYNC_TIMEOUT_MS;
   while (!getLocalTime(&t) && millis() < waitEnd) { delay(100); }
 
   if (t.tm_year > 70) {
@@ -125,11 +125,11 @@ void loop() {
             break;
           case Screen::ENV:
             sensors.forceEnvRead();
-            notify.push("WEATHER", "reading DHT11 now", 2500);
+            notify.push("WEATHER", "reading DHT11 now", NOTIFY_WEATHER_READ_MS);
             break;
           case Screen::GAS:
             sensors.setGasBaseline();
-            notify.push(MQ_LABEL, "baseline updated", 3000);
+            notify.push(MQ_LABEL, "baseline updated", NOTIFY_BASELINE_MS);
             break;
           case Screen::INFO:
             if (timer.state == TimerState::IDLE || !timer_handle_input(screen_name(screen), ev, now)) {
@@ -144,7 +144,7 @@ void loop() {
         bool consumed = timer_handle_input(screen_name(screen), ev, now);
         if (consumed) break;
         screen = Screen::HOME;
-        notify.push("DESKPET", "back home", 2000);
+        notify.push("DESKPET", "back home", NOTIFY_HOME_MS);
         break;
       }
     }

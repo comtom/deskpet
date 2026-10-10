@@ -81,12 +81,34 @@ Both the WROOM-32 and ESP-12F devkits work — they're the same chip family;
 `board = esp32dev` covers both. If your 12F board's USB-UART chip isn't detected,
 hold BOOT while plugging in to enter download mode.
 
+## Tests
+
+Host-based tests compile with g++ on macOS/Linux — no ESP32 needed.
+
+```sh
+g++ -std=c++17 -o test_modules tests/test_modules.cpp && ./test_modules
+```
+
+Covers 68 cases across four modules:
+
+| Module | Tests | What's verified |
+|---|---|---|
+| Timer | 20 | state machine transitions, setup/pause/resume/cancel, signed adjust arithmetic, expiry LED trigger |
+| Notify | 6 | queue overflow (oldest dropped), title/body truncation, expiry tick |
+| Webserver | 4 | POST /timer validation (valid, zero, too large, boundary max) |
+| LED | 3 | flash window, expiry, retrigger overwrites old window |
+| Screen name | 6 | all five screen enums map to correct strings, unknown returns "?" |
+
+Build succeeds: `pio run`. Tests pass: `g++ -std=c++17 -o test_modules tests/test_modules.cpp && ./test_modules` (expect 68/68).
+
 ## Tuning
 
 Everything lives in `src/config.h`: pins, blink/gaze timing, sleep timeout,
 - hot/cold thresholds, MQ alarm ratios (`MQ_ALARM_HI`/`LO`), alarm debounce
   timeout (`ALARM_DEBOUNCE_MS`), timezone offset (`TIMEZONE_OFFSET_HRS` in hours),
-  warmup time, and the UI label for your specific sensor (`MQ_LABEL`, e.g. `"SMOKE"` for an MQ-2).
+  warmup time, and the UI label for your specific sensor (`MQ_LABEL`, e.g. "SMOKE" for an MQ-2).
+  WiFi credentials (`WIFI_SSID`/`PASS`), NTP servers (`NTP_SERVER_1`/`2`), connection/sync timeouts,
+  webserver port and stack size, per-transition notification durations, timer expiry LED flash time.
 
 ## How it works
 

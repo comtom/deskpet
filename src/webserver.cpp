@@ -251,9 +251,9 @@ static esp_err_t notify_handler(httpd_req_t* req) {
 
 void webserver_begin() {
     httpd_config_t config = HTTPD_DEFAULT_CONFIG();
-    config.server_port = 8080;
-    config.stack_size = 16384;
-    config.max_open_sockets = 4;
+    config.server_port = WEBSERVER_PORT;
+    config.stack_size = WEBSERVER_STACK_SIZE;
+    config.max_open_sockets = WEBSERVER_MAX_SOCKETS;
     config.lru_purge_enable = true;
     config.recv_wait_timeout = 2;
     config.send_wait_timeout = 2;
