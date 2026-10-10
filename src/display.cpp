@@ -1,12 +1,22 @@
+#include <WiFi.h>
 #include "display.h"
 #include "config.h"
 // Time formatting for NTP clock.
-#include <WiFi.h>
-#include <time.h>
 
 #include <Wire.h>
 #include "timer.h"
 
+
+const char* screen_name(Screen s) {
+  switch (s) {
+    case Screen::HOME: return "PET";
+    case Screen::ENV:  return "WEATHER";
+    case Screen::GAS:  return "GAS";
+    case Screen::INFO: return "INFO";
+    case Screen::TIMER: return "TIMER";
+  }
+  return "?";
+}
 bool Display::begin() {
   Wire.begin(OLED_SDA, OLED_SCL);
   static const uint8_t addrs[2] = {OLED_I2C_ADDR, 0x3D};

@@ -32,3 +32,6 @@ class Pet {
   uint32_t nextGaze_ = 0;
   uint32_t lastInput_ = 0;
 };
+
+const char* pet_mood_name(Mood m);
+extern Pet pet;

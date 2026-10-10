@@ -482,6 +482,84 @@ TEST(webserver_timer_post_boundary_max) {
     ASSERT(result.ok, "POST /timer?n=7200 succeeds (boundary)");
 }
 
+// ── LED module tests ────────────────────────────────────────────────────────
+
+static uint32_t led_until = 0;
+static bool led_on = false;
+
+void led_trigger(uint32_t duration_ms) {
+    led_until = mock_millis + duration_ms;
+}
+
+bool led_is_active(uint32_t now) {
+    return now < led_until;
+}
+
+TEST(led_trigger_sets_flash_window) {
+    mock_millis = 1000;
+    led_until = 0;
+    led_trigger(500);
+    ASSERT(led_is_active(1200), "LED active within flash window");
+}
+
+TEST(led_triggers_expire) {
+    mock_millis = 1000;
+    led_until = 0;
+    led_trigger(500);
+    ASSERT(!led_is_active(1500), "LED inactive after flash window");
+}
+
+TEST(led_retrigger_overwrites) {
+    mock_millis = 1000;
+    led_until = 0;
+    led_trigger(200);
+    ASSERT(led_is_active(1150), "LED active at old expiry");
+    mock_millis = 1100;
+    led_trigger(300);
+    ASSERT(led_is_active(1399), "LED active at new expiry after retrigger");
+    ASSERT(!led_is_active(1450), "LED inactive past new expiry");
+}
+
+// ── Screen name tests ───────────────────────────────────────────────────────
+
+enum class Screen : uint8_t { HOME, ENV, GAS, INFO, TIMER };
+constexpr uint8_t SCREEN_COUNT = 5;
+
+const char* screen_name(Screen s) {
+    switch (s) {
+        case Screen::HOME: return "PET";
+        case Screen::ENV:  return "WEATHER";
+        case Screen::GAS:  return "GAS";
+        case Screen::INFO: return "INFO";
+        case Screen::TIMER: return "TIMER";
+    }
+    return "?";
+}
+
+TEST(screen_name_home) {
+    ASSERT(strcmp(screen_name(Screen::HOME), "PET") == 0, "HOME -> PET");
+}
+
+TEST(screen_name_env) {
+    ASSERT(strcmp(screen_name(Screen::ENV), "WEATHER") == 0, "ENV -> WEATHER");
+}
+
+TEST(screen_name_gas) {
+    ASSERT(strcmp(screen_name(Screen::GAS), "GAS") == 0, "GAS -> GAS");
+}
+
+TEST(screen_name_info) {
+    ASSERT(strcmp(screen_name(Screen::INFO), "INFO") == 0, "INFO -> INFO");
+}
+
+TEST(screen_name_timer) {
+    ASSERT(strcmp(screen_name(Screen::TIMER), "TIMER") == 0, "TIMER -> TIMER");
+}
+
+TEST(screen_name_unknown) {
+    ASSERT(strcmp(screen_name((Screen)99), "?") == 0, "Unknown screen -> ?");
+}
+
 // ── Main ────────────────────────────────────────────────────────────────────
 
 int main() {
@@ -520,6 +598,19 @@ int main() {
     RUN(webserver_timer_post_zero);
     RUN(webserver_timer_post_too_large);
     RUN(webserver_timer_post_boundary_max);
+
+    printf("\n=== LED Module Tests ===\n");
+    RUN(led_trigger_sets_flash_window);
+    RUN(led_triggers_expire);
+    RUN(led_retrigger_overwrites);
+
+    printf("\n=== Screen Name Tests ===\n");
+    RUN(screen_name_home);
+    RUN(screen_name_env);
+    RUN(screen_name_gas);
+    RUN(screen_name_info);
+    RUN(screen_name_timer);
+    RUN(screen_name_unknown);
 
     printf("\n=== Results: %d passed, %d failed ===\n", passed, failed);
     return failed > 0 ? 1 : 0;

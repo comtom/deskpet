@@ -32,6 +32,8 @@ class Sensors {
   uint8_t dhtFailStreak() const { return dhtFails_; }
   void forceEnvRead();    // ENV screen button
   void setGasBaseline();  // GAS screen button (also clears the alarm)
+  // Update sensors + push transition notifications. Returns true if magnet just triggered.
+  bool update_and_notify(uint32_t now);
 
  private:
   uint16_t median() const;
@@ -58,4 +60,10 @@ class Sensors {
   bool hallOn_ = false;
   uint8_t hallRun_ = 0;   // consecutive samples above TRIG (debounce)
   int32_t hallDelta_ = 0; // last |delta|, for logging
+  // Transition tracking for notification push (moved from main.cpp).
+  bool prevWarming_ = true;
+  bool prevGasAlarm_ = false;
+  uint8_t prevDhtFails_ = 0;
+  bool prevHallOn_ = false;
 };
+extern Sensors sensors;

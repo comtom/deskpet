@@ -2,7 +2,7 @@
 #include "config.h"
 #include <Arduino.h>
 
-extern uint32_t ledUntilGlobal;
+#include "led.h"
 TimerData timer;
 
 void timer_update(uint32_t now) {
@@ -11,7 +11,7 @@ void timer_update(uint32_t now) {
             // Timer expired
             timer.state = TimerState::IDLE;
             timer.target_ms = 0;
-            ledUntilGlobal = now + 30000u;  // blink LED for 30s
+            led_trigger(30000u);  // blink LED for 30s
             Serial.println("[TIMER] expired");
         }
     }

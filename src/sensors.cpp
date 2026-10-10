@@ -1,4 +1,5 @@
 #include "sensors.h"
+#include "notify.h"
 #include "config.h"
 
 void Sensors::begin() {
@@ -122,4 +123,39 @@ void Sensors::update(uint32_t now) {
       hallOn_ = false;
     }
   }
+}
+
+bool Sensors::update_and_notify(uint32_t now) {
+  update(now);
+  bool magnet_triggered = false;
+
+  // --- Gas warmup transition -----------------------------------------------
+  if (gas_.warming != prevWarming_) {
+    prevWarming_ = gas_.warming;
+    if (!prevWarming_) notify_push(MQ_LABEL, "ready - baseline set", 4000);
+  }
+
+  // --- Gas alarm transition ------------------------------------------------
+  if (gas_.alarm != prevGasAlarm_) {
+    prevGasAlarm_ = gas_.alarm;
+    if (prevGasAlarm_) notify_push("GAS ALARM", "high level detected", 6000);
+    else notify_push(MQ_LABEL, "air ok - alarm cleared", 4000);
+  }
+
+  // --- DHT fail transition -------------------------------------------------
+  if (dhtFails_ == 3 && prevDhtFails_ < 3) {
+    notify_push("DHT ERROR", "no response - check wiring", 6000);
+  } else if (dhtFails_ == 0 && prevDhtFails_ >= 3) {
+    notify_push("DHT OK", "sensor recovered", 3000);
+  }
+  prevDhtFails_ = dhtFails_;
+
+  // --- Magnet transition ---------------------------------------------------
+  if (hallOn_ && !prevHallOn_) {
+    magnet_triggered = true;
+    Serial.printf("[DeskPet] magnet! (delta %d)\n", hallDelta_);
+  }
+  prevHallOn_ = hallOn_;
+
+  return magnet_triggered;
 }

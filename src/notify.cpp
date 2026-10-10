@@ -40,6 +40,6 @@ bool Notify::current(char* title, size_t tsize, char* body, size_t bsize) const 
   return true;
 }
 
-void notify_push(const char* title, const char* body) {
-  notify.push(title, body);
+void notify_push(const char* title, const char* body, uint32_t ms) {
+  notify.push(title, body, ms);
 }

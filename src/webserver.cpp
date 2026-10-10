@@ -1,6 +1,6 @@
+#include <WiFi.h>
 #include <esp_http_server.h>
 #include <Arduino.h>
-#include <WiFi.h>
 #include "config.h"
 #include "display.h"
 #include "pet.h"
@@ -8,14 +8,10 @@
 #include "sensors.h"
 #include "notify.h"
 
-// Extern references to main module state
+// Extern references to main module state (these are globals in main.cpp).
 extern Screen screen;
 extern bool displayOk;
 extern bool ntpSynced;
-extern const char* screen_name(Screen s);
-extern const Sensors& getSensors();
-extern const char* pet_mood_name(Mood m);
-extern Pet pet;
 extern bool timeFallback;
 
 // Timer POST result — set by handler, read by main loop to decide screen switch.
@@ -28,7 +24,6 @@ static esp_err_t timer_get_handler(httpd_req_t* req);
 static esp_err_t notify_handler(httpd_req_t* req);
 
 // Build HTML for the status page from current state.
-// Called by status_handler; also usable by main loop for serial logging.
 static void build_status_html(char* out, size_t out_size) {
     const char* screen_str = screen_name(screen);
     char display_str[5] = "OK";
@@ -52,7 +47,7 @@ static void build_status_html(char* out, size_t out_size) {
         }
     }
 
-    auto& s = getSensors();
+    auto& s = sensors;
     const auto& env = s.env();
     const auto& gas = s.gas();
 
@@ -119,7 +114,6 @@ static void build_status_html(char* out, size_t out_size) {
     };
     int nsettings = sizeof(settings) / sizeof(settings[0]);
 
-    // Build settings rows
     char settings_html[2048];
     int si = 0;
     for (int i = 0; i < nsettings; i += 2) {
@@ -128,7 +122,6 @@ static void build_status_html(char* out, size_t out_size) {
             settings[i], settings[i + 1]);
     }
 
-    // Build combined output
     int n = snprintf(out, out_size,
         "<!DOCTYPE html><html><head>"
         "<meta charset=\"utf-8\">"
@@ -156,16 +149,10 @@ static void build_status_html(char* out, size_t out_size) {
         "<table>%s"
         "</table></details>"
         "</body></html>",
-        screen_str,
-        display_str,
-        time_buf, ntp_str,
-        mood_str,
-        wifi_status,
-        temp_str,
-        hum_str,
-        MQ_LABEL, gas_str, alarm_part,
-        settings_html);
-    (void)n; // suppress unused warning
+        screen_str, display_str, time_buf, ntp_str,
+        mood_str, wifi_status, temp_str, hum_str,
+        MQ_LABEL, gas_str, alarm_part, settings_html);
+    (void)n;
 }
 
 static esp_err_t status_handler(httpd_req_t* req) {
@@ -177,14 +164,11 @@ static esp_err_t status_handler(httpd_req_t* req) {
 }
 
 static esp_err_t timer_post_handler(httpd_req_t* req) {
-    // Parse query string for ?n=SECONDS (no body needed)
     const char* q = strchr(req->uri, '?');
     int seconds = 0;
     if (q) {
         const char* nStart = strstr(q, "n=");
-        if (nStart) {
-            seconds = atoi(nStart + 2);
-        }
+        if (nStart) seconds = atoi(nStart + 2);
     }
 
     if (seconds < 1 || seconds > 7200) {
@@ -192,9 +176,8 @@ static esp_err_t timer_post_handler(httpd_req_t* req) {
         return ESP_FAIL;
     }
 
-    // Delegate to timer module — do NOT modify timer state directly.
     if (timer_start(seconds)) {
-        webserver_timer_switch = true; // signal main loop to switch screen
+        webserver_timer_switch = true;
         httpd_resp_set_type(req, "text/plain");
         httpd_resp_sendstr(req, "OK");
         return ESP_OK;
@@ -222,12 +205,10 @@ static esp_err_t timer_get_handler(httpd_req_t* req) {
 }
 
 static esp_err_t notify_handler(httpd_req_t* req) {
-    // Read request body into fixed buffer
     char buf[512];
     memset(buf, 0, sizeof(buf));
     httpd_req_recv(req, buf, sizeof(buf) - 1);
 
-    // Parse JSON manually from the body
     char title[20];
     char body[48];
     memset(title, 0, sizeof(title));
@@ -261,7 +242,6 @@ static esp_err_t notify_handler(httpd_req_t* req) {
         }
     }
 
-    // Notify module handles the queue directly — no callback needed.
     notify_push(title, body);
 
     httpd_resp_set_type(req, "text/plain");
@@ -282,34 +262,26 @@ void webserver_begin() {
     httpd_handle_t server = NULL;
     if (httpd_start(&server, &config) == ESP_OK) {
         httpd_uri_t notify_uri = {
-            .uri = "/notify",
-            .method = HTTP_POST,
-            .handler = notify_handler,
-            .user_ctx = NULL
+            .uri = "/notify", .method = HTTP_POST,
+            .handler = notify_handler, .user_ctx = NULL
         };
         httpd_register_uri_handler(server, &notify_uri);
 
         httpd_uri_t status_uri = {
-            .uri = "/",
-            .method = HTTP_GET,
-            .handler = status_handler,
-            .user_ctx = NULL
+            .uri = "/", .method = HTTP_GET,
+            .handler = status_handler, .user_ctx = NULL
         };
         httpd_register_uri_handler(server, &status_uri);
 
         httpd_uri_t timer_post_uri = {
-            .uri = "/timer",
-            .method = HTTP_POST,
-            .handler = timer_post_handler,
-            .user_ctx = NULL
+            .uri = "/timer", .method = HTTP_POST,
+            .handler = timer_post_handler, .user_ctx = NULL
         };
         httpd_register_uri_handler(server, &timer_post_uri);
 
         httpd_uri_t timer_get_uri = {
-            .uri = "/timer",
-            .method = HTTP_GET,
-            .handler = timer_get_handler,
-            .user_ctx = NULL
+            .uri = "/timer", .method = HTTP_GET,
+            .handler = timer_get_handler, .user_ctx = NULL
         };
         httpd_register_uri_handler(server, &timer_get_uri);
     }
@@ -319,8 +291,6 @@ void webserver_tick() {
     // IDF http_server handles everything internally
 }
 
-// Called by main loop to check if timer POST requested a screen switch.
-// Clears the flag after reading.
 bool webserver_timer_switch_requested() {
     bool result = webserver_timer_switch;
     webserver_timer_switch = false;

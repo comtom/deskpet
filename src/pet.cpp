@@ -1,6 +1,18 @@
 #include "pet.h"
 #include "config.h"
 
+const char* pet_mood_name(Mood m) {
+  switch (m) {
+    case Mood::IDLE:      return "IDLE";
+    case Mood::HAPPY:     return "HAPPY";
+    case Mood::SLEEPY:    return "SLEEPY";
+    case Mood::HOT:       return "HOT";
+    case Mood::COLD:      return "COLD";
+    case Mood::ALERT:     return "ALERT";
+  }
+  return "?";
+}
+
 void Pet::begin() {
   uint32_t now = millis();
   lastInput_ = now;

@@ -8,6 +8,7 @@
 
 enum class Screen : uint8_t { HOME, ENV, GAS, INFO, TIMER };
 constexpr uint8_t SCREEN_COUNT = 5;
+const char* screen_name(Screen s);
 
 // 128x64 SSD1306 over I2C (u8g2). Layout: top status bar (y 0-12), content
 // area (y 13-52), bottom hint line (y 53-63). Notifications draw as an

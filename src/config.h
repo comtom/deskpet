@@ -57,3 +57,7 @@
 // UI
 #define FPS_DELAY_MS 40u  // ~25 fps full-screen redraws over I2C
 #define HEARTBEAT_MS 10000u  // serial status line every 10 s (bring-up aid)
+
+// WiFi credentials (change for your network)
+#define WIFI_SSID       "BoraBora"
+#define WIFI_PASS       "6patas3snorkels"
