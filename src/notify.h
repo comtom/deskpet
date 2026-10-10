@@ -26,3 +26,4 @@ class Notify {
   uint8_t head_ = 0;
   uint8_t count_ = 0;
 };
+void notify_push(const char* title, const char* body);

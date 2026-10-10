@@ -1,4 +1,5 @@
 #include "notify.h"
+extern Notify notify;
 
 void Notify::begin() {
   head_ = 0;
@@ -37,4 +38,8 @@ bool Notify::current(char* title, size_t tsize, char* body, size_t bsize) const 
   strncpy(body, it.body, bsize);
   body[bsize - 1] = '\0';
   return true;
+}
+
+void notify_push(const char* title, const char* body) {
+  notify.push(title, body);
 }

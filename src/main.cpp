@@ -3,7 +3,7 @@
 #include <WiFi.h>
 #include "display.h"
 #include "inputs.h"
-#include "notify_wifi.h"
+#include "webserver.h"
 #include "pet.h"
 #include "timer.h"
 
@@ -13,11 +13,6 @@ Inputs inputs;
 Sensors sensors;
 Notify notify;
 uint32_t ledUntilGlobal = 0;
-// WiFi notification callback: pushes remote messages into the Notify queue.
-static void wifiNotifyPush(const char* title, const char* body) {
-  notify.push(title, body);
-  if (ledUntilGlobal == 0) ledUntilGlobal = millis() + USER_LED_FLASH_MS;
-}
 
 Screen screen = Screen::HOME;
 bool displayOk = false;
@@ -71,7 +66,7 @@ void setup() {
       Serial.println("[NTP] sync failed, using compile-time fallback");
       timeFallback = true;
     }
-    notifyWifiBegin(wifiNotifyPush);
+    webserver_begin();
   } else { Serial.println("[WiFi] connect failed"); }
   // Compile-time fallback when NTP unavailable
   if (!ntpSynced && !timeFallback) {
@@ -171,7 +166,15 @@ void loop() {
       }
     }
   }
-  notifyWifiTick();
+
+  // --- Web server ---------------------------------------------------------
+  webserver_tick();
+  // Handle timer screen switch requested by POST /timer?n=N
+  if (webserver_timer_switch_requested()) {
+    screen = Screen::TIMER;
+    Serial.println("[WEB] switched to TIMER screen");
+  }
+
   // --- Sensors + transition notifications ---------------------------------
   sensors.update(now);
   timer_update(now);
