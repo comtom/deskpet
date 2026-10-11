@@ -32,5 +32,6 @@ class Display {
   void drawHint(const char* text);
   void drawFace(const Pet& pet, uint32_t now);
   void drawHeart(int x, int y);
+  void drawStar(int x, int y);
   void drawNotifyPanel(const char* title, const char* body);
 };

@@ -259,15 +259,21 @@ void Display::drawTimer(uint32_t now, const Sensors& sensors) {
   drawBar("TIMER");
 
   if (timer.state == TimerState::IDLE) {
-    snprintf(tbuf, sizeof(tbuf), "no timer");
-    g.setFont(u8g2_font_6x10_tr);
-    g.drawStr((128 - g.getStrWidth(tbuf)) / 2, 38, tbuf);
+    if (timer_expiry_pending()) {
+      g.setFont(u8g2_font_logisoso16_tf);
+      g.drawStr((128 - g.getStrWidth("DONE")) / 2, 39, "DONE");
+    } else {
+      snprintf(tbuf, sizeof(tbuf), "no timer");
+      g.setFont(u8g2_font_6x10_tr);
+      g.drawStr((128 - g.getStrWidth(tbuf)) / 2, 38, tbuf);
+    }
     drawHint("btn:start");
   } else if (timer.state == TimerState::SETUP) {
     uint32_t total_sec = rem / 1000;
     int h = (total_sec / 3600) % 100;
     int m = (total_sec / 60) % 60;
-    snprintf(tbuf, sizeof(tbuf), "%02d:%02d", h, m);
+    int s = total_sec % 60;
+    snprintf(tbuf, sizeof(tbuf), "%02d:%02d:%02d", h, m, s);
     g.setFont(u8g2_font_logisoso16_tf);
     g.drawStr((128 - g.getStrWidth(tbuf)) / 2, 39, tbuf);
     drawHint("rot:adjust  btn:start");
@@ -330,6 +336,12 @@ void Display::drawFace(const Pet& pet, uint32_t now) {
         g.drawDisc(lx, ey, 2);              // pupils
         g.drawDisc(rx, ey, 2);
         break;
+      case Mood::PARTY:                       // wide open, no blink (handled in blinking())
+        g.drawCircle(lx, ey, 6);
+        g.drawCircle(rx, ey, 6);
+        g.drawDisc(lx, ey, 2);
+        g.drawDisc(rx, ey, 2);
+        break;
       default:  // IDLE, HOT, COLD
         g.drawDisc(lx, ey, 4);
         g.drawDisc(rx, ey, 4);
@@ -344,6 +356,7 @@ void Display::drawFace(const Pet& pet, uint32_t now) {
   // Mouth.
   switch (m) {
     case Mood::HAPPY:  g.drawArc(64, 39, 6, 142, 242); break;  // big smile
+    case Mood::PARTY:  g.drawArc(64, 38, 7, 142, 242); break; // big party smile
     case Mood::IDLE:   g.drawArc(64, 39, 5, 142, 242); break;  // small smile
     case Mood::ALERT:  g.drawCircle(64, 41, 3); break;         // open "o"
     case Mood::SLEEPY: g.drawLine(61, 41, 67, 41); break;
@@ -362,6 +375,12 @@ void Display::drawFace(const Pet& pet, uint32_t now) {
     g.drawLine(98, 26, 104, 22);
     g.drawLine(30, 40, 24, 42);
     g.drawLine(98, 40, 104, 42);
+  } else if (m == Mood::PARTY) {
+    drawStar(35, 18);
+    drawStar(90, 20);
+    drawStar(40, 30);
+    drawStar(85, 35);
+    drawStar(64, 14);
   }
 }
 
@@ -373,6 +392,12 @@ void Display::drawHeart(int x, int y) {
   g.drawBox(x, y + 1, 5, 1);
   g.drawBox(x + 1, y + 2, 3, 1);
   g.drawPixel(x + 2, y + 3);
+}
+void Display::drawStar(int x, int y) {
+  U8G2& g = u8g2_;
+  g.setDrawColor(1);
+  g.drawLine(x - 2, y, x + 2, y);   // horizontal bar
+  g.drawLine(x, y - 2, x, y + 2);    // vertical bar
 }
 
 void Display::drawNotifyPanel(const char* title, const char* body) {

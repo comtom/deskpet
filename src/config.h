@@ -43,6 +43,7 @@
 #define GAZE_MIN_MS     4000u
 #define GAZE_MAX_MS     9000u
 #define POKE_HAPPY_MS   2500u
+#define PARTY_DUR_MS    60000u  // 1 min party celebration on timer expiry
 #define SLEEP_AFTER_MS  300000u  // 5 min without input -> sleepy
 #define HOT_TEMP_C      24.0f
 #define COLD_TEMP_C     21.0f

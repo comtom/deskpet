@@ -13,7 +13,7 @@ struct TimerData {
 extern TimerData timer;
 
 // Called once per loop with current millis().
-void timer_update(uint32_t now);
+bool timer_update(uint32_t now); // returns true when timer expired
 
 // Process input events during INFO/TIMER screen. Returns true if event was consumed.
 bool timer_handle_input(const char* screen, InputEvent ev, uint32_t now);
@@ -21,6 +21,8 @@ bool timer_handle_input(const char* screen, InputEvent ev, uint32_t now);
 // Return remaining seconds (0 if idle).
 uint32_t timer_remaining_secs();
 uint32_t timer_remaining_ms();
+// Returns true while "DONE" is being shown after expiry (~3s window).
+bool timer_expiry_pending();
 
 // Public API — start a timer for n seconds (1-7200). Enters SETUP mode.
 // Returns true on success, false if n is out of range.

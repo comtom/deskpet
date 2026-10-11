@@ -165,8 +165,10 @@ void loop() {
   }
 
   // --- Timer tick -----------------------------------------------------------
-  timer_update(now);
-
+  if (timer_update(now) && screen != Screen::HOME) { // timer expired -> show pet partying
+    screen = Screen::HOME;
+    notify.push("TIMER", "done!", NOTIFY_HOME_MS);
+  }
   // --- Pet + UI ------------------------------------------------------------
   pet.update(now, sensors.gas().alarm, sensors.env().tempC, sensors.env().ok);
   notify.tick();

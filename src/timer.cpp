@@ -2,19 +2,31 @@
 #include "config.h"
 #include <Arduino.h>
 
+#include "pet.h"
 #include "led.h"
 TimerData timer;
+static uint32_t expiry_pending_ms = 0; // show "DONE" briefly after expiry
 
-void timer_update(uint32_t now) {
+bool timer_update(uint32_t now) {
+    bool expired = false;
     if (timer.state == TimerState::RUNNING && timer.target_ms > 0) {
         if (now >= timer.target_ms) {
             // Timer expired
             timer.state = TimerState::IDLE;
             timer.target_ms = 0;
-            led_trigger(TIMER_EXPIRY_LED_MS);  // blink LED on expiry
+            expiry_pending_ms = now + 3000u; // show "DONE" for 3s
+            led_trigger(TIMER_EXPIRY_LED_MS);
+            pet.party(now);
             Serial.println("[TIMER] expired");
+            expired = true;
+        }
+    } else {
+        // Countdown "DONE" display
+        if (expiry_pending_ms > 0 && now >= expiry_pending_ms) {
+            expiry_pending_ms = 0;
         }
     }
+    return expired;
 }
 
 void timer_enter_setup() {
@@ -173,4 +185,8 @@ uint32_t timer_remaining_ms() {
         return timer.remaining_ms;
     }
     return 0;
+}
+
+bool timer_expiry_pending() {
+    return expiry_pending_ms > 0;
 }

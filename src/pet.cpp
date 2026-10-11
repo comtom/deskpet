@@ -9,6 +9,7 @@ const char* pet_mood_name(Mood m) {
     case Mood::HOT:       return "HOT";
     case Mood::COLD:      return "COLD";
     case Mood::ALERT:     return "ALERT";
+    case Mood::PARTY:     return "PARTY";
   }
   return "?";
 }
@@ -21,10 +22,11 @@ void Pet::begin() {
 }
 
 void Pet::update(uint32_t now, bool gasAlarm, float tempC, bool tempValid) {
-  // Transient moods (HAPPY) expire back to the ambient mood.
-  if (mood_ == Mood::HAPPY && now >= moodUntil_) {
+  // Transient moods (HAPPY, PARTY) expire back to the ambient mood.
+  if ((mood_ == Mood::HAPPY && now >= moodUntil_) ||
+      (mood_ == Mood::PARTY && now >= partyUntil_)) {
     computeAmbient(now, gasAlarm, tempC, tempValid);
-  } else if (mood_ != Mood::HAPPY) {
+  } else if (mood_ != Mood::HAPPY && mood_ != Mood::PARTY) {
     // Ambient moods are re-evaluated live so alarms react immediately.
     computeAmbient(now, gasAlarm, tempC, tempValid);
   }
@@ -49,12 +51,18 @@ void Pet::poke(uint32_t now) {
   lastInput_ = now;
 }
 
+void Pet::party(uint32_t now) {
+  mood_ = Mood::PARTY;
+  partyUntil_ = now + PARTY_DUR_MS;
+  lastInput_ = now;
+}
+
 void Pet::wake(uint32_t now) {
   lastInput_ = now;
 }
 
 bool Pet::blinking(uint32_t now) const {
-  return mood_ != Mood::SLEEPY && now < blinkEnd_;
+  return mood_ != Mood::SLEEPY && mood_ != Mood::PARTY && now < blinkEnd_;
 }
 
 void Pet::computeAmbient(uint32_t now, bool gasAlarm, float tempC, bool tempValid) {
