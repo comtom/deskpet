@@ -22,6 +22,7 @@ static esp_err_t status_handler(httpd_req_t* req);
 static esp_err_t timer_post_handler(httpd_req_t* req);
 static esp_err_t timer_get_handler(httpd_req_t* req);
 static esp_err_t notify_handler(httpd_req_t* req);
+static esp_err_t pet_post_handler(httpd_req_t* req);
 
 // Build HTML for the status page from current state.
 static void build_status_html(char* out, size_t out_size) {
@@ -248,6 +249,43 @@ static esp_err_t notify_handler(httpd_req_t* req) {
     httpd_resp_sendstr(req, "OK");
     return ESP_OK;
 }
+static esp_err_t pet_post_handler(httpd_req_t* req) {
+    const char* q = strchr(req->uri, '?');
+    char action[16];
+    memset(action, 0, sizeof(action));
+
+    if (q) {
+        const char* aStart = strstr(q, "action=");
+        if (aStart) {
+            aStart += 7;
+            const char* aEnd = strchr(aStart, '&');
+            if (!aEnd) aEnd = strchr(aStart, '\0');
+            size_t len = aEnd - aStart;
+            if (len >= sizeof(action)) len = sizeof(action) - 1;
+            strncpy(action, aStart, len);
+        }
+    }
+
+    if (strcmp(action, "poke") == 0) {
+        pet.poke(millis());
+    } else if (strcmp(action, "tickle") == 0) {
+        pet.tickle(millis());
+    } else if (strcmp(action, "scare") == 0) {
+        pet.scare(millis());
+    } else {
+        char out[128];
+        snprintf(out, sizeof(out), "{\"ok\":false,\"error\":\"unknown action\",\"valid\":[\"poke\",\"tickle\",\"scare\"]}");
+        httpd_resp_set_type(req, "application/json");
+        httpd_resp_sendstr(req, out);
+        return ESP_FAIL;
+    }
+
+    char out[64];
+    snprintf(out, sizeof(out), "{\"ok\":true,\"action\":\"%s\"}", action);
+    httpd_resp_set_type(req, "application/json");
+    httpd_resp_sendstr(req, out);
+    return ESP_OK;
+}
 
 void webserver_begin() {
     httpd_config_t config = HTTPD_DEFAULT_CONFIG();
@@ -284,6 +322,11 @@ void webserver_begin() {
             .handler = timer_get_handler, .user_ctx = NULL
         };
         httpd_register_uri_handler(server, &timer_get_uri);
+        httpd_uri_t pet_uri = {
+            .uri = "/pet", .method = HTTP_POST,
+            .handler = pet_post_handler, .user_ctx = NULL
+        };
+        httpd_register_uri_handler(server, &pet_uri);
     }
 }
 

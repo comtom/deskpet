@@ -18,6 +18,9 @@ class Pet {
   void party(uint32_t now);
   // Any input wakes the pet (clears SLEEPY on next update).
   void wake(uint32_t now);
+  // Remote pet actions (web server).
+  void tickle(uint32_t now);
+  void scare(uint32_t now);
 
   Mood mood() const { return mood_; }
   Gaze gaze() const { return gaze_; }
@@ -30,6 +33,8 @@ class Pet {
   Gaze gaze_ = Gaze::CENTER;
   uint32_t moodUntil_ = 0;    // expiry of transient moods (HAPPY)
   uint32_t partyUntil_ = 0;   // expiry of PARTY state
+  uint32_t scareUntil_ = 0;   // expiry of ALERT from remote scare
+  uint32_t gasAlarmUntil_ = 0; // expiry of ALERT from gas alarm (0 = not set)
   uint32_t nextBlink_ = 0;
   uint32_t blinkEnd_ = 0;
   uint32_t nextGaze_ = 0;

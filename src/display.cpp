@@ -358,7 +358,7 @@ void Display::drawFace(const Pet& pet, uint32_t now) {
     case Mood::HAPPY:  g.drawArc(64, 39, 6, 142, 242); break;  // big smile
     case Mood::PARTY:  g.drawArc(64, 38, 7, 142, 242); break; // big party smile
     case Mood::IDLE:   g.drawArc(64, 39, 5, 142, 242); break;  // small smile
-    case Mood::ALERT:  g.drawCircle(64, 41, 3); break;         // open "o"
+    case Mood::ALERT:  g.drawDisc(64, 42, 5); break;       // wide open scream
     case Mood::SLEEPY: g.drawLine(61, 41, 67, 41); break;
     case Mood::COLD:   g.drawArc(64, 43, 5, 14, 114); break;   // frown
     case Mood::HOT:    g.drawCircle(64, 41, 3); break;         // panting
@@ -371,10 +371,16 @@ void Display::drawFace(const Pet& pet, uint32_t now) {
   } else if (m == Mood::HOT) {
     g.drawDisc(92, 22, 2);  // sweat drop
   } else if (m == Mood::ALERT) {
-    g.drawLine(30, 26, 24, 22);
-    g.drawLine(98, 26, 104, 22);
-    g.drawLine(30, 40, 24, 42);
-    g.drawLine(98, 40, 104, 42);
+    // Left paw — palm triangle + 3 fingers grabbing face edge.
+    g.drawTriangle(43, 26, 37, 30, 39, 36);
+    g.drawLine(43, 20, 43, 26);
+    g.drawLine(43, 28, 43, 34);
+    g.drawLine(43, 36, 43, 42);
+    // Right paw — mirror.
+    g.drawTriangle(85, 26, 91, 30, 89, 36);
+    g.drawLine(85, 20, 85, 26);
+    g.drawLine(85, 28, 85, 34);
+    g.drawLine(85, 36, 85, 42);
   } else if (m == Mood::PARTY) {
     drawStar(35, 18);
     drawStar(90, 20);
