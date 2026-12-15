@@ -1,293 +1,407 @@
-// Cat Enclosure for ESP32 DeskPet
-// Editable parametric design — change values at top, preview (F5), export STL (File → Export → STLa)
-// Components: OLED face, ESP32 chest cavity, DHT11 back port, MQ4 side port, rotary encoder tail shaft
+// ============================================================================
+// DeskPet — Parametric Cat Enclosure (Print-Ready FDM Design)
+// ============================================================================
+// Two-part enclosure: main cat body shell + screw-on bottom base plate.
+// Oriented flat on Z = 0 for direct FDM slicing (OrcaSlicer / PrusaSlicer / Bambu).
+//
+// Components accommodated:
+//   - 0.96" I2C SSD1306 128x64 OLED (front face window + internal PCB pocket)
+//   - ESP32 DevKit (WROOM-32 / ESP-12F) on internal base cradle
+//   - Rotary encoder (EC11 / KY-040) mounted on right side wall
+//   - Flying Fish MQ gas sensor behind left-side vent grille
+//   - DHT11 temperature/humidity sensor behind rear upper vent grille
+//   - USB power cable notch at rear base
+//
+// Usage:
+//   Set `part` below (or pass `-D 'part="shell"'` on the OpenSCAD CLI):
+//     "print_plate" : shell + base side-by-side on Z=0 (ready to slice)
+//     "shell"       : main cat body only
+//     "base"        : bottom plate only
+//     "assembled"   : preview with base installed (cutaway optional)
+// ============================================================================
 
-// ============================================================
-// PARAMETERS — tweak these to resize or reposition components
-// ============================================================
+part = "print_plate"; // ["print_plate", "shell", "base", "assembled"]
+cutaway = false;      // set true in "assembled" mode to inspect interior
 
-wall = 3;            // wall thickness (mm), min 2 for FDM reliability
-tolerance = 0.2;     // clearance for screws/inserts/shafts
+$fn = 48;
+
+// ============================================================================
+// PARAMETERS — tweak to resize or fit different hardware modules
+// ============================================================================
+
+wall      = 3.0;   // shell wall thickness (mm)
+tolerance = 0.25;  // FDM fit clearance for base lip and holes (mm)
 
 // --- Overall cat proportions ---
-body_w = 90;         // body width (X)
-body_l = 65;         // body depth (Z, front-to-back)
-body_h_base = 38;    // body height at base
-body_h_top = 82;     // body height at shoulders
+body_w     = 78;   // width (X) at base (mm)
+body_d     = 70;   // depth (Y) at base (mm)
+body_h     = 74;   // height (Z) to top of head, excluding ears (mm)
+corner_r   = 14;   // horizontal corner rounding radius (mm)
+top_dome_r = 10;   // top edge dome/fillet height (mm)
 
-head_r = 30;         // head sphere radius
-ear_h = 18;          // ear height above head
-ear_w = 10;          // ear base width
+ear_h      = 19;   // ear height above head (mm)
+ear_w      = 24;   // ear base width (mm)
+ear_d      = 12;   // ear base depth (mm)
+ear_x_off  = 20;   // ear X offset from center (mm)
 
-arm_w = 14;          // front arm width
-arm_l = 28;          // front arm length (paw reach)
-leg_r = 11;          // back leg radius
+paw_r      = 8;    // front paw radius (mm)
+paw_x_off  = 20;   // front paw X offset from center (mm)
 
-tail_len = 50;       // tail length from body
-tail_r = 6;          // tail base radius, tapers to encoder shaft
-tail_angle = 35;     // tail angle above horizontal (deg)
+// --- OLED display (default: 0.96" SSD1306 128x64 I2C) ---
+// For a 1.3" OLED, try win_w=31, win_h=17, pcb_w=36, pcb_h=34
+oled_win_w = 26.0; // visible glass cutout width (mm)
+oled_win_h = 15.0; // visible glass cutout height (mm)
+oled_pcb_w = 28.5; // internal PCB pocket width (mm)
+oled_pcb_h = 28.5; // internal PCB pocket height (mm)
+oled_z     = 47.0; // center height of OLED window from Z=0 (mm)
 
-// --- Component dimensions ---
-oled_w = 52;         // OLED screen width (Wemos SSD1306 128x64 module ~53x29)
-oled_h = 28;
-oled_d = 2;          // cutout depth into wall
+// --- Rotary encoder (right side, +X wall) ---
+enc_hole_d = 7.4;  // M7 threaded collar clearance (mm)
+enc_boss_r = 10.5; // flat outer/inner boss radius (mm)
+enc_z      = 34.0; // center height from Z=0 (mm)
+enc_y      = 0.0;  // Y offset from center (mm)
 
-esp32_w = 51;        // ESP32 DevKit module width
-esp32_h = 76;        // ESP32 height (without headers)
-esp32_d = 80;        // ESP32 length
-esp32_x_off = -14;   // X offset from center (left side of chest)
-esp32_y_off = -10;   // Z offset from body front
+// --- MQ gas sensor vent (left side, -X wall) ---
+mq_vent_w  = 20.0; // vent area width along Y (mm)
+mq_vent_h  = 20.0; // vent area height along Z (mm)
+mq_z       = 36.0; // center height from Z=0 (mm)
+mq_y       = 2.0;  // Y offset from center (mm)
 
-dht_w = 15;          // DHT11 module width
-dht_h = 15;
-dht_d = 6;           // hole depth into back wall
+// --- DHT11 sensor vent (back wall, +Y) ---
+dht_vent_w = 14.0; // vent width along X (mm)
+dht_vent_h = 18.0; // vent height along Z (mm)
+dht_z      = 48.0; // center height from Z=0 (mm)
+dht_x      = -6.0; // offset toward center-left on rear wall (clear of tail)
 
-mq_w = 14;           // MQ-4 sensor width
-mq_h = 14;
-mq_d = 6;            // hole depth into side wall
+// --- USB cable notch (back wall, +Y, bottom) ---
+usb_w      = 14.0; // cable pass-through width (mm)
+usb_h      = 11.0; // cable pass-through height (mm)
 
-encoder_shaft_r = 3.5;  // rotary encoder shaft diameter (standard ~6mm → radius 3)
-encoder_mount_r = 8;    // mount boss radius for encoder base
+// --- ESP32 DevKit cradle (on bottom base plate) ---
+esp32_w    = 29.0; // DevKit width (X) (mm)
+esp32_l    = 56.0; // DevKit length (Y) (mm)
 
-// --- Positions ---
-head_z = body_h_top - 2;   // head top Z position (above body)
-oled_x = 0;                // OLED centered on face
-oled_y = 16;               // OLED Y offset from front
-oled_z = body_h_top - 18;  // OLED center height
+// --- Base plate & M3 fasteners ---
+base_thick   = 3.0; // base plate thickness (mm)
+lip_h        = 2.5; // alignment lip height into shell (mm)
+screw_hole_d = 3.4; // M3 clearance hole in base plate (mm)
+screw_pilot_d= 2.7; // M3 self-tapping pilot hole in shell bosses (mm)
+boss_r       = 4.5; // internal screw boss outer radius (mm)
 
-// ============================================================
-// HELPER FUNCTIONS
-// ============================================================
+// Screw boss XY offsets (4 inner corners, connected to shell walls)
+boss_x = body_w/2 - wall - boss_r - 1.5;
+boss_y = body_d/2 - wall - boss_r - 1.5;
 
-// Rounded box: size=[x,y,z], r=fillet radius
-module rounded_box(size, r) {
-    sx = size[0] - 2*r;
-    sy = size[1] - 2*r;
-    sz = size[2] - 2*r;
+// ============================================================================
+// HELPER MODULES
+// ============================================================================
 
+// 2D rounded rectangle centered at origin
+module rrect2d(w, d, r) {
+    rr = min(r, w/2 - 0.1, d/2 - 0.1);
+    offset(r = rr)
+        square([w - 2*rr, d - 2*rr], center = true);
+}
+
+// Smooth cat torso/head volume sitting flat on Z = 0
+// Vertical walls up to (h - dome_r) for clean flat component mounting, softly domed crown
+module body_profile(w, d, h, r, dome_r) {
     hull() {
-        translate([r, r, r])   sphere(r);
-        translate([sx+r, r, r]) sphere(r);
-        translate([r, sy+r, r]) sphere(r);
-        translate([sx+r, sy+r, r]) sphere(r);
-        translate([r, r, sz+r]) sphere(r);
-        translate([sx+r, r, sz+r]) sphere(r);
-        translate([r, sy+r, sz+r]) sphere(r);
-        translate([sx+r, sy+r, sz+r]) sphere(r);
+        // Flat base on Z = 0
+        linear_extrude(height = 0.5)
+            rrect2d(w, d, r);
+
+        // Straight vertical walls up to start of top dome
+        translate([0, 0, h - dome_r])
+            linear_extrude(height = 0.5)
+                rrect2d(w, d, r);
+
+        // Softly rounded crown
+        translate([0, 0, h - 0.5])
+            linear_extrude(height = 0.5)
+                rrect2d(w - dome_r * 1.4,
+                        d - dome_r * 1.4,
+                        max(2, r - dome_r * 0.6));
     }
 }
 
-// Chamfered cylinder for cutout edges
-module chamfer_cylinder(r_top, r_bot, h, chamfer=1) {
-    r_mid = (r_top + r_bot) / 2;
-    hull() {
-        cylinder(r=r_top, h=chamfer/2);
-        translate([0, 0, h-chamfer/2])
-            cylinder(r=r_bot, h=chamfer/2);
-    }
-}
-
-// ============================================================
-// CAT BODY SHELL (main volume)
-// ============================================================
-
-module cat_body() {
-    union() {
-        // --- Body: tapered capsule ---
-        translate([0, 0, body_h_base])
+// Single cat ear (left/right mirrored by X sign)
+module cat_ear(side = 1) {
+    base_z = body_h - top_dome_r * 0.8;
+    translate([side * ear_x_off, -2, base_z])
+        rotate([0, side * 12, 0]) {
             difference() {
-                // Outer body shape
+                // Outer rounded triangular ear
                 hull() {
-                    // Top ring (shoulders)
-                    translate([0, 0, body_h_top - body_h_base])
-                        cylinder(r = body_w/2 - 4, h=1);
-                    // Bottom ring (base)
-                    cylinder(r = body_w/2, h=1);
+                    // Wide base embedded into head
+                    translate([0, 0, -4])
+                        scale([ear_w/2, ear_d/2, 2])
+                            sphere(r = 1);
+                    // Rounded ear tip
+                    translate([0, 0, ear_h])
+                        sphere(r = 2.8);
+                }
+                // Cute shallow inner-ear indent on front (-Y)
+                translate([0, -ear_d/2 + 0.8, ear_h * 0.50])
+                    rotate([16, 0, 0])
+                        scale([ear_w * 0.28, 2.4, ear_h * 0.36])
+                            sphere(r = 1);
+            }
+        }
+}
+
+// Front paw resting flat on Z = 0
+module front_paw(side = 1) {
+    intersection() {
+        translate([side * paw_x_off, -body_d/2 + 2, paw_r * 0.55])
+            scale([1.15, 1.35, 0.75])
+                sphere(r = paw_r);
+        // Keep strictly Z >= 0 so bed adhesion is perfectly flat
+        translate([0, 0, 50])
+            cube([200, 200, 100], center = true);
+    }
+}
+
+// Cute curved tail hugging the rear (+Y) wall so right-side encoder stays unobstructed
+module cat_tail() {
+    tail_pts = [
+        [ 10, body_d/2 - 2,  4.0, 5.2],
+        [ 20, body_d/2 + 3,  6.5, 4.8],
+        [ 27, body_d/2 + 5, 13.0, 4.5],
+        [ 29, body_d/2 + 4, 22.0, 4.2],
+        [ 26, body_d/2 + 3, 31.0, 3.8],
+        [ 22, body_d/2 + 3, 38.0, 3.5]
+    ];
+    intersection() {
+        union() {
+            for (i = [0 : len(tail_pts) - 2]) {
+                p1 = tail_pts[i];
+                p2 = tail_pts[i + 1];
+                hull() {
+                    translate([p1[0], p1[1], p1[2]]) sphere(r = p1[3]);
+                    translate([p2[0], p2[1], p2[2]]) sphere(r = p2[3]);
+                }
+            }
+        }
+        // Trim bottom flush with Z = 0
+        translate([0, 0, 50])
+            cube([200, 200, 100], center = true);
+    }
+}
+
+// Vertical vent grille slots (punched through a wall)
+module vent_slots(w, h, depth, num_slots = 5, slot_w = 2.0) {
+    pitch = w / num_slots;
+    for (i = [0 : num_slots - 1]) {
+        x_pos = -w/2 + pitch * (i + 0.5);
+        translate([x_pos, 0, 0])
+            hull() {
+                translate([0, 0,  h/2 - slot_w/2]) rotate([90, 0, 0]) cylinder(d = slot_w, h = depth, center = true);
+                translate([0, 0, -h/2 + slot_w/2]) rotate([90, 0, 0]) cylinder(d = slot_w, h = depth, center = true);
+            }
+    }
+}
+
+// ============================================================================
+// MAIN CAT SHELL
+// ============================================================================
+
+module cat_shell() {
+    difference() {
+        union() {
+            // 1. Main body shell
+            body_profile(body_w, body_d, body_h, corner_r, top_dome_r);
+
+            // 2. Left & right ears
+            cat_ear(-1);
+            cat_ear(1);
+
+            // 3. Front paws (flat on build plate)
+            front_paw(-1);
+            front_paw(1);
+
+            // 4. Curved tail on rear-right
+            cat_tail();
+
+            // 5. Flat rotary encoder boss on right side (+X)
+            translate([body_w/2 - 3, enc_y, enc_z])
+                rotate([0, 90, 0])
+                    cylinder(r = enc_boss_r, h = 4.5);
+        }
+
+        // --- Hollow interior cavity (open at bottom Z = 0) ---
+        translate([0, 0, -0.5])
+            body_profile(
+                body_w - 2 * wall,
+                body_d - 2 * wall,
+                body_h - wall + 0.5,
+                max(4, corner_r - wall),
+                max(4, top_dome_r - wall * 0.5)
+            );
+
+        // --- OLED front viewing window (-Y wall) ---
+        // Beveled front cutout
+        translate([0, -body_d/2 + wall/2, oled_z])
+            hull() {
+                // Inner aperture (exact visible screen size)
+                translate([0, wall + 2, 0])
+                    cube([oled_win_w, 0.2, oled_win_h], center = true);
+                // Slightly chamfered outer opening for wide viewing angle
+                translate([0, -wall - 2, 0])
+                    cube([oled_win_w + 2.4, 0.2, oled_win_h + 2.4], center = true);
+            }
+
+        // Internal OLED PCB recess (thins front wall slightly so glass sits flush)
+        translate([0, -body_d/2 + wall + 0.5, oled_z])
+            cube([oled_pcb_w + 2 * tolerance, 3.0, oled_pcb_h + 2 * tolerance], center = true);
+
+        // --- Rotary encoder through-hole (+X wall) ---
+        translate([body_w/2 - 12, enc_y, enc_z])
+            rotate([0, 90, 0])
+                cylinder(d = enc_hole_d, h = 20);
+
+        // --- MQ gas sensor vent grille (-X wall) ---
+        translate([-body_w/2 + wall/2, mq_y, mq_z])
+            rotate([0, 0, 90])
+                vent_slots(mq_vent_w, mq_vent_h, wall + 12, num_slots = 5, slot_w = 2.2);
+
+        // --- DHT11 temp/humidity vent grille (+Y back wall) ---
+        translate([dht_x, body_d/2 - wall/2, dht_z])
+            vent_slots(dht_vent_w, dht_vent_h, wall + 12, num_slots = 4, slot_w = 2.0);
+
+        // --- USB cable pass-through arch (+Y back wall, Z = 0) ---
+        translate([0, body_d/2 - wall/2, 0])
+            hull() {
+                translate([0, 0, usb_h - usb_w/2])
+                    rotate([90, 0, 0])
+                        cylinder(d = usb_w, h = wall + 12, center = true);
+                translate([0, 0, 0.5])
+                    cube([usb_w, wall + 12, 1.0], center = true);
+            }
+
+        // --- Cute little cat whiskers / nose accent below OLED (shallow 0.6mm relief) ---
+        // Tiny triangle nose
+        translate([0, -body_d/2 + 0.6, oled_z - oled_win_h/2 - 6])
+            rotate([90, 0, 0])
+                linear_extrude(height = 2.0)
+                    polygon([[-2.2, 1.2], [2.2, 1.2], [0, -1.6]]);
+    }
+
+    // --- Add internal corner M3 screw bosses (flat on Z = 0, bridged to shell corners) ---
+    difference() {
+        intersection() {
+            // Keep bosses strictly inside the outer body profile
+            body_profile(body_w - 0.2, body_d - 0.2, body_h, corner_r, top_dome_r);
+            union() {
+                for (sx = [-1, 1], sy = [-1, 1]) {
+                    hull() {
+                        translate([sx * boss_x, sy * boss_y, 0])
+                            cylinder(r = boss_r, h = 11.0);
+                        // Anchor directly into the adjacent shell walls
+                        translate([sx * (body_w/2 - wall/2), sy * boss_y, 0])
+                            cylinder(r = boss_r * 0.8, h = 11.0);
+                        translate([sx * boss_x, sy * (body_d/2 - wall/2), 0])
+                            cylinder(r = boss_r * 0.8, h = 11.0);
+                    }
+                }
+            }
+        }
+        // Screw pilot holes from Z = 0
+        for (sx = [-1, 1], sy = [-1, 1]) {
+            translate([sx * boss_x, sy * boss_y, -0.5])
+                cylinder(d = screw_pilot_d, h = 10.0);
+        }
+    }
+}
+
+// ============================================================================
+// BOTTOM BASE PLATE (screws onto bottom of shell, holds ESP32 DevKit)
+// ============================================================================
+
+module base_plate() {
+    inner_w = body_w - 2 * wall - 2 * tolerance;
+    inner_d = body_d - 2 * wall - 2 * tolerance;
+    inner_r = max(3, corner_r - wall - tolerance);
+
+    difference() {
+        union() {
+            // Main flat bottom plate matching shell outer footprint
+            linear_extrude(height = base_thick)
+                rrect2d(body_w - 0.4, body_d - 0.4, corner_r - 0.2);
+
+            // Alignment step lip (sits inside the shell walls, cleared around corner bosses)
+            translate([0, 0, base_thick])
+                difference() {
+                    linear_extrude(height = lip_h)
+                        rrect2d(inner_w, inner_d, inner_r);
+                    translate([0, 0, -0.5])
+                        linear_extrude(height = lip_h + 1)
+                            rrect2d(inner_w - 4.0, inner_d - 4.0, max(2, inner_r - 2.0));
+                    // Clear lip around the 4 corner screw bosses
+                    for (sx = [-1, 1], sy = [-1, 1]) {
+                        translate([sx * boss_x, sy * boss_y, -0.5])
+                            cylinder(r = boss_r + 1.5, h = lip_h + 2);
+                    }
                 }
 
-                // Inner hollow (wall thickness)
-                translate([0, 0, wall])
-                    cylinder(
-                        r = body_w/2 - wall - 4,
-                        h = body_h_top - body_h_base - wall
-                    );
+            // ESP32 DevKit cradle rails (holds board centered, USB toward +Y rear notch)
+            rail_h = 4.0;
+            rail_t = 2.0;
+            for (sx = [-1, 1]) {
+                translate([sx * (esp32_w/2 + rail_t/2 + tolerance), 2, base_thick + rail_h/2])
+                    cube([rail_t, esp32_l - 8, rail_h], center = true);
             }
-
-        // --- Head: sphere on top ---
-        translate([0, head_z, -body_l/2 + 5])
-            sphere(r = head_r);
-
-        // --- Ears: cones on head ---
-        // Left ear
-        translate([-14, head_z + head_r - 6, -body_l/2 + 3])
-            rotate([0, 0, 15])
-                cylinder(r1=ear_w/2, r2=2, h=ear_h);
-
-        // Right ear
-        translate([14, head_z + head_r - 6, -body_l/2 + 3])
-            rotate([0, 0, -15])
-                cylinder(r1=ear_w/2, r2=2, h=ear_h);
-
-        // --- Front arms (paws at front-bottom) ---
-        // Left arm
-        translate([-body_w/2 + 8, arm_l/2, 6])
-            rotate([0, -30, 0])
-                cylinder(r = arm_w/2, h = arm_l);
-
-        // Right arm
-        translate([body_w/2 - 8, arm_l/2, 6])
-            rotate([0, -30, 0])
-                cylinder(r = arm_w/2, h = arm_l);
-
-        // --- Back legs (supporting sides) ---
-        // Left leg
-        translate([-body_w/2 + 10, -5, body_h_base + 10])
-            cylinder(r = leg_r, h = body_h_base - 10);
-
-        // Right leg
-        translate([body_w/2 - 10, -5, body_h_base + 10])
-            cylinder(r = leg_r, h = body_h_base - 10);
-
-        // --- Tail: curved tube extending right and up ---
-        $fn = 32;
-        tail_end_x = tail_len * cos(tail_angle);
-        tail_end_z = tail_len * sin(tail_angle);
-
-        // Body attachment point (right side of body)
-        translate([body_w/2 - 6, 0, body_h_base + 15])
-            rotate([0, tail_angle, 0])
-                cylinder(r1=tail_r+2, r2=tail_r, h=20);
-
-        // Tail segments (curved path)
-        num_seg = 8;
-        for (i = [0:num_seg-1]) {
-            t = i / num_seg;
-            seg_x = (body_w/2 - 6 + tail_end_x * t);
-            seg_z = body_h_base + 15 + tail_end_z * t;
-            // Slight curve: add sine offset for natural bend
-            seg_y = sin(t * PI) * 8;
-            seg_r = tail_r * (1 - t * 0.4);
-
-            translate([seg_x, seg_y, seg_z])
-                cylinder(r=seg_r, h=12);
+            // Front stop for ESP32
+            translate([0, 2 - esp32_l/2 - rail_t/2, base_thick + rail_h/2])
+                cube([esp32_w * 0.6, rail_t, rail_h], center = true);
         }
 
-        // --- Encoder mount at tail tip ---
-        translate([body_w/2 - 6 + tail_end_x, sin(PI)*8, body_h_base + 15 + tail_end_z])
-            difference() {
-                cylinder(r = encoder_mount_r, h = 8);
-                // Shaft hole through center
-                translate([0, 0, -1])
-                    cylinder(
-                        r = encoder_shaft_r + tolerance,
-                        h = 12
-                    );
-            }
+        // 4 M3 screw clearance holes with countersink on Z = 0 face
+        for (sx = [-1, 1], sy = [-1, 1]) {
+            translate([sx * boss_x, sy * boss_y, -0.5])
+                cylinder(d = screw_hole_d, h = base_thick + lip_h + 2);
+            // Countersink cone
+            translate([sx * boss_x, sy * boss_y, -0.05])
+                cylinder(d1 = 6.2, d2 = screw_hole_d, h = 1.8);
+        }
+
+        // Bottom ventilation slots under ESP32
+        for (i = [-2 : 2]) {
+            translate([i * 5.0, 2, -0.5])
+                hull() {
+                    translate([0,  14, 0]) cylinder(d = 2.4, h = base_thick + 2);
+                    translate([0, -14, 0]) cylinder(d = 2.4, h = base_thick + 2);
+                }
+        }
+
+        // Clear the alignment lip at the rear USB notch so cable passes freely
+        translate([0, inner_d/2, base_thick + lip_h/2])
+            cube([usb_w + 2, 10, lip_h + 2], center = true);
     }
 }
 
-// ============================================================
-// COMPONENT CUTOUTS (subtracted from body)
-// ============================================================
+// ============================================================================
+// RENDER SELECTION
+// ============================================================================
 
-module cutouts() {
-    // --- OLED screen window (face center) ---
-    translate([oled_x, oled_y + oled_d/2, oled_z])
-        difference() {
-            let (box = [oled_w + 4, oled_d + 2, oled_h + 4])
-                rounded_box(box, 3);
-
-            // Chamfer on front face for screen visibility
-            translate([0, -tolerance, 0])
-                rotate([15, 0, 0])
-                    let (box = [oled_w + 2, oled_d + 4, oled_h + 2])
-                        rounded_box(box, 2);
-        }
-
-    // --- ESP32 board cavity (inside chest) ---
-    translate([esp32_x_off, esp32_y_off, body_h_base + 5])
-        let (box = [esp32_w + wall*2, esp32_d + wall*2, esp32_h + wall*2])
-            rounded_box(box, 4);
-
-    // --- DHT11 sensor port (back of body) ---
-    translate([0, -body_l/2 - dht_d/2 + 2, body_h_top * 0.55])
-        difference() {
-            let (box = [dht_w + 4, dht_d + 2, dht_h + 4])
-                rounded_box(box, 2);
-
-            // Small holes for sensor element exposure
-            translate([0, -dht_d/2, 0])
-                cylinder(r=1.5, h=dht_d+2, $fn=8);
-        }
-
-    // --- MQ-4 gas sensor port (side of body) ---
-    translate([body_w/2 + mq_d/2 - 2, -5, body_h_base + 20])
-        difference() {
-            let (box = [mq_d + 2, mq_w + 4, mq_h + 4])
-                rounded_box(box, 2);
-
-            // Grille holes for gas diffusion
-            for (i = [-1:1]) {
-                translate([0, i*4, 0])
-                    cylinder(r=1.2, h=mq_d+3, $fn=6);
-            }
-        }
-
-    // --- Hall effect magnet slot (back of chest area) ---
-    // Slot where user holds magnet to trigger sensor
-    translate([esp32_x_off + 5, body_l/4, body_h_base + esp32_h/2])
-        let (box = [16, 10, 20])
-            rounded_box(box, 3);
-
-    // --- Cable pass-through (bottom rear) ---
-    translate([0, -body_l/2 - 2, 4])
-        cylinder(r=5, h=10);
-}
-
-// ============================================================
-// MAIN: body minus cutouts
-// ============================================================
-
-module enclosure() {
+if (part == "shell") {
+    cat_shell();
+} else if (part == "base") {
+    base_plate();
+} else if (part == "print_plate") {
+    // Both parts laid out side-by-side on Z = 0, ready for a single print job
+    cat_shell();
+    translate([body_w + 18, 0, 0])
+        base_plate();
+} else if (part == "assembled") {
     difference() {
-        cat_body();
-        cutouts();
+        union() {
+            color("Wheat") translate([0, 0, base_thick]) cat_shell();
+            color("SandyBrown") base_plate();
+        }
+        if (cutaway) {
+            translate([50, -50, 50])
+                cube([100, 100, 150], center = true);
+        }
     }
 }
-
-// Render with color for preview
-enclosure();
-
-// ============================================================
-// LEGEND (commented out, uncomment to see component positions)
-// ============================================================
-/*
-// OLED face (blue wireframe)
-translate([0, 18, body_h_top - 18])
-    color("cyan", 0.3)
-        box = [oled_w + 2, 1, oled_h + 2];
-        rounded_box(box, 3);
-
-// ESP32 board (green wireframe)
-translate([esp32_x_off, esp32_y_off, body_h_base + 5])
-    color("lime", 0.3)
-        box = [esp32_w, esp32_d, esp32_h];
-        rounded_box(box, 4);
-
-// DHT11 (orange wireframe)
-translate([0, -body_l/2 - 2, body_h_top * 0.55])
-    color("orange", 0.3)
-        box = [dht_w, dht_d + 2, dht_h];
-        rounded_box(box, 2);
-
-// MQ-4 (red wireframe)
-translate([body_w/2 + 1, -5, body_h_base + 20])
-    color("red", 0.3)
-        box = [mq_d + 2, mq_w, mq_h];
-        rounded_box(box, 2);
-
-// Encoder (magenta wireframe at tail tip)
-translate([body_w/2 - 6 + tail_len*cos(tail_angle), sin(PI)*8, body_h_base + 15 + tail_len*sin(tail_angle)])
-    color("magenta", 0.3)
-        cylinder(r=encoder_mount_r+1, h=10);
-*/
